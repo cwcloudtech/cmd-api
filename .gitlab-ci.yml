@@ -2,6 +2,7 @@ stages:
   - publish
   - deliver
   - test
+  - deploy
 
 mirror:
   stage: publish
@@ -40,6 +41,21 @@ unit_test:
     refs:
       - /^(main.*)$/
       - merge_requests
+    changes: *build_trigger
+  tags:
+    - cmd-api
+
+# Once the image is delivered: set cmd_api_version in the infrastructure
+# repositories (ci/upgrades/<branch>.json; needs GIT_CWCLOUD_CREDENTIALS).
+deploy:
+  stage: deploy
+  needs:
+    - build_x86
+  script:
+    - ./ci/deploy.sh
+  only:
+    refs:
+      - /^(main.*)$/
     changes: *build_trigger
   tags:
     - cmd-api
