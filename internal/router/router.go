@@ -1,0 +1,96 @@
+// Package router wires the chi routes, the same as the Flask ones:
+//
+//	GET       /                                  Swagger UI for a browser (Accept: text/html), healthcheck otherwise
+//	GET       /health, /health/                  healthcheck
+//	GET, POST /cmd, /cmd-api (+ trailing slash)  synchronous command
+//	GET, POST /cmd/async, /cmd-api/async (+ /)   asynchronous command
+//	GET       /manifest, /manifest/              manifest.json
+//	GET       /metrics, /v1/metrics              Prometheus metrics
+//	GET       /openapi.json                      OpenAPI document (generated from this router)
+//	GET       /favicon.ico, /favicon.png         documentation pages icon
+//
+// Every response carries the X-Cid correlation id.
+package router
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	"go.opentelemetry.io/otel/trace"
+
+	"cmd-api/internal/cid"
+	"cmd-api/internal/handlers"
+	"cmd-api/internal/metrics"
+	"cmd-api/internal/openapi"
+)
+
+// New builds the HTTP handler. prom serves the Prometheus exposition.
+func New(prom http.Handler, version string) http.Handler {
+	r := chi.NewRouter()
+	r.Use(cid.Middleware, metrics.Middleware, recoverer, spanName)
+
+	r.Get("/", handlers.Root)
+	for _, p := range handlers.HealthRoutes[1:] {
+		r.Get(p, handlers.GetHealth)
+	}
+	for _, p := range handlers.CmdRoutes {
+		r.Get(p, handlers.GetCmd)
+		r.Post(p, handlers.PostCmd)
+	}
+	for _, p := range handlers.AsyncCmdRoutes {
+		r.Get(p, handlers.GetAsyncCmd)
+		r.Post(p, handlers.PostAsyncCmd)
+	}
+	for _, p := range handlers.ManifestRoutes {
+		r.Get(p, handlers.Manifest)
+	}
+	for _, p := range handlers.MetricsRoutes {
+		r.Get(p, prom.ServeHTTP)
+	}
+
+	r.NotFound(handlers.NotFound)
+	r.MethodNotAllowed(handlers.MethodNotAllowed)
+
+	spec := openapi.Generate(r, openapi.Info{
+		Title:       "CMD API",
+		Version:     version,
+		Description: "Exposes a shell command (API_CMD) as a REST API: GET runs it, POST runs it with the argv of the body (when ENABLE_ARGV=enabled, checked against REGEXP_ARGV), synchronously or in the background.",
+	}, handlers.EndpointDocs(), handlers.DocsRoutes, []openapi.Param{handlers.CIDParam}, handlers.CIDHeader)
+
+	r.Get("/openapi.json", handlers.NewOpenAPIHandler(spec))
+	r.Get("/favicon.ico", handlers.Favicon)
+	r.Get("/favicon.png", handlers.Favicon)
+
+	// otelhttp is applied outermost so the server span wraps the whole request.
+	return otelhttp.NewHandler(r, "cmd-api")
+}
+
+// recoverer turns a panic into a generic 500 (the cause is logged and
+// notified with the cid, never returned).
+func recoverer(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		defer func() {
+			if rec := recover(); rec != nil {
+				if rec == http.ErrAbortHandler {
+					panic(rec)
+				}
+				handlers.WriteError(w, req, http.StatusInternalServerError, "", errors.New(fmt.Sprint(rec)))
+			}
+		}()
+		next.ServeHTTP(w, req)
+	})
+}
+
+// spanName renames the otelhttp server span "METHOD /route" once chi
+// resolved the route.
+func spanName(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		next.ServeHTTP(w, req)
+		if route := metrics.Route(req); route != "none" {
+			trace.SpanFromContext(req.Context()).SetName(req.Method + " " + route)
+		}
+	})
+}

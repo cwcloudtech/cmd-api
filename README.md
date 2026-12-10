@@ -1,8 +1,10 @@
 # CMD Api
 
-Do you want to expose a piece of shell as a Restful API without having to worry about looking for a complex or non-existent FaaS solution on your cloud provider? This is for you! 
+Do you want to expose a piece of shell as a Restful API without having to worry about looking for a complex or non-existent FaaS solution on your cloud provider? This is for you!
 
-This is the low cost FaaS that can be run wherever there is an OCI container runtime (even a raspberrypi)!
+This is the low cost FaaS that can be run wherever there is an OCI container runtime (designed for Kubernetes: kubectl and helm are shipped in the image).
+
+Since the `2.0.0` version, cmd-api is written in Go (it was previously a Python/Flask app). The environment variables, the endpoints and their payloads didn't change, so upgrading is transparent.
 
 ## Table of content
 
@@ -11,83 +13,111 @@ This is the low cost FaaS that can be run wherever there is an OCI container run
 ## Git repo
 
 * Main repo: https://gitlab.comwork.io/oss/cmd-api
-* Github mirror backup: https://github.com/comworkio/cmd-api
-* Gitlab mirror backup: https://gitlab.com/ineumann/cmd-api
+* Github mirror backup: https://github.com/cwcloudtech/cmd-api
 
 ## Image on the dockerhub
 
 The image is available and versioned here: https://hub.docker.com/r/comworkio/cmd-api
 
-## How to use
-
-You'll only have to configure this image as a pod if you're using Kubernetes or container if you're using something like docker, docker-compose, podman or whatever.
-
-You'll find an example with docker-compose [here](./docker-compose.yml) and with Kubernetes [there](./deployment.yaml).
-
-Of course there is arm version optimized for Raspberrypi also. You just have to choose the right tag according to your achitecture:
+Only x86/amd64 images are built, tagged `latest`, `<version>` (i.e. `2.0.0`, see the [`VERSION`](./VERSION) file), `latest-x86`, `<version>-x86` and `<version>-x86-<commit sha>`:
 
 ```shell
-docker pull comworkio/cmd-api:latest # x86
-docker pull comworkio/cmd-api:2.2 # x86
-docker pull comworkio/cmd-api:2.2-{sha} # x86
-
-docker pull comworkio/cmd-api:latest-x86 # x86
-docker pull comworkio/cmd-api:2.2-x86 # x86
-docker pull comworkio/cmd-api:2.2-{sha}-x86 # x86
-
-docker pull comworkio/cmd-api:latest-arm # arm
-docker pull comworkio/cmd-api:2.2-arm # arm
-docker pull comworkio/cmd-api:2.2-{sha}-arm # arm
+docker pull comworkio/cmd-api:latest
+docker pull comworkio/cmd-api:2.0.0
+docker pull comworkio/cmd-api:2.0.0-x86
 ```
+
+## How to use
+
+You'll only have to configure this image as a pod if you're using Kubernetes or container if you're using something like docker, docker compose, podman or whatever.
+
+You'll find an example with docker compose [here](./docker-compose.yml) and a Helm chart for Kubernetes [there](./helm).
+
+### Helm chart
+
+```shell
+helm upgrade --install cmd-api ./helm -n cmd-api --create-namespace --set api_cmd="kubectl get pods"
+```
+
+See the [values](./helm/values.yaml): argv and its regexp, scripts mounted from a configmap in `/scripts`, service account and RBAC rules for kubectl/helm, Discord, OpenTelemetry, ingress...
 
 ### What's available in there
 
 This image will provide you the following executables:
-* python3
 * bash
-* sed
-* gawk
+* sed / awk (busybox)
 * curl
 * jq
-* yq (only for x86 version)
+* yq
 * kubectl
+* helm
 
 N.B:
-* If there is something that miss, feel free to write your own Dockerfile that inherit this image (`comworkio/cmd-api`).
-* If you think that there is too much stuffs in this image, feel free to pick only what you need with a multistage build!
+* Python isn't shipped anymore since the `2.0.0` version. If there is something that miss, feel free to write your own Dockerfile that inherit this image (`comworkio/cmd-api`), i.e. `RUN apk add --no-cache python3`.
+* If you think that there is too much stuffs in this image, feel free to pick only what you need with a multistage build (the API is the single static binary `/usr/bin/cmd-api`)!
 
 ### Environment variables
 
-* `API_CMD`: the command to run when you call the endpoints (that can be an invocation of a shell script mounted via configmap or whatever)
+* `API_CMD`: the command to run when you call the endpoints (that can be an invocation of a shell script mounted via configmap or whatever). It's run with `/bin/sh -c`.
 * `ENABLE_ARGV`(optional): enable the endpoint POST that can take args (beware of malicious injections, if you need it, take a look to the variable below). Take `enabled` or `disabled` as value
-* `REGEXP_ARGV`(optional): regexp to match the args syntax (in order to avoid malicious commands injections)
-* `FLASK_RUN_HOST`(optional): api address (default binded to `0.0.0.0`, shouldn't change on a Kubernetes context)
+* `REGEXP_ARGV`(optional): regexp to match the args syntax (in order to avoid malicious commands injections). When it's set, the args also can't contain any of `'`, `"`, `&`, `;`, `|`, `\`, `$`
+* `FLASK_RUN_HOST`(optional): api address (default binded to `0.0.0.0`, shouldn't change on a Kubernetes context). The name is kept from the former Flask version.
 * `FLASK_RUN_PORT`(optional): api port (default binded to `8080`)
-* `MANIFEST_FILE_PATH`(optional): a json manifest file path (a file that you can override to provide apps information like the version built etc)
+* `MANIFEST_FILE_PATH`(optional): a json manifest file path (a file that you can override to provide apps information like the version built etc, default `/manifest.json`)
+* `LOG_LEVEL`(optional): `DEBUG`, `INFO` (default), `WARN` or `ERROR`
+* `LOG_FORMAT`(optional): `json` (default) or `text`
+* `DISCORD_TOKEN`(optional): a Discord webhook token (`{id}/{token}`) to get a notice for every command invocation (executed, failed or refused). Disabled when empty (default) or `changeit`
+* `DISCORD_USERNAME`(optional): the Discord username of the notices (default `cmd-api`)
+* `OTEL_COLLECTOR_ENDPOINT`(optional): OpenTelemetry collector endpoint for the traces, logs and metrics (disabled by default)
+* `OTEL_COLLECTOR_PROTO`(optional): `otlp/grpc` (default) or `otlp/http`
+* `OTEL_COLLECTOR_TLS_CHECK`(optional): `true` to use TLS (default `false`)
+* `OTEL_COLLECTOR_USERNAME` and `OTEL_COLLECTOR_PASSWORD`, or `OTEL_COLLECTOR_AUTH_HEADER`(optional): collector authentication
 
 ### The endpoints
 
-* `/` or `/health`: healthcheck endpoint
+* `/`: the Swagger UI when opened with a browser, the healthcheck otherwise (i.e. with curl or a probe)
+* `/health`: healthcheck endpoint
 * `/cmd` or `/cmd-api`: synchronous execution of the command (you'll get the output in the http response body)
-* `/cmd/async` or `/cmd-api/async`: asynchronous execution of the command (you won't get the output in the http response body)
+* `/cmd/async` or `/cmd-api/async`: asynchronous execution of the command (you won't get the output in the http response body, it goes to the logs)
 * `/manifest`: get the manifest informations
+* `/metrics` or `/v1/metrics`: Prometheus metrics (`cmd_api_commands_total`, `cmd_api_command_duration_seconds`, `cmd_api_async_commands_running`, HTTP requests, Go runtime)
+* `/openapi.json`: the OpenAPI specification (generated from the routes, with the request and response payloads)
+
+Every response carries a `X-Cid` correlation id header (sent back if you provide one), which is also in the logs, the traces and the Discord notices. When the command fails (non zero exit code), the API answers a 500 with a generic reason and the cid, the output is in the logs.
 
 See the test with docker part to get more details about those endpoints.
 
 ## Test with docker
 
 ```shell
-$ docker-compose up
+$ docker compose up
 $ curl localhost:8080
-{"alive": true}
+{"status":"ok","alive":true}
 $ curl localhost:8080/cmd
-{"executed": true, "details": "total 76\ndrwxr-xr-x   2 root root 4096 Dec 12 20:43 __pycache__\n-rw-r--r--"}
+{"status":"ok","executed":true,"details":"total 76\ndrwxr-xr-x    2 root     root          4096 Dec 10 20:43 bin\n..."}
 $ curl -X POST localhost:8080/cmd -d '{"argv": "-a"}'
-{"executed": true, "details": "total 76\ndrwxr-xr-x   2 root root 4096 Dec 12 20:43 __pycache__\n-rw-r--r--"}
+{"status":"ok","executed":true,"details":"total 76\ndrwxr-xr-x    2 root     root          4096 Dec 10 20:43 bin\n..."}
+$ curl -X POST localhost:8080/cmd -d '{"argv": "-a; rm -rf /"}'
+{"status":"forbidden","reason":"Args -a; rm -rf / are not matching ^\\-a$","cid":"0f5c..."}
 $ curl localhost:8080/cmd/async
-{"executed": true, "async": true}
+{"status":"ok","executed":true,"async":true}
 $ curl -X POST localhost:8080/cmd/async -d '{"argv": "-a"}'
-{"executed": true, "async": true}
-$ curl localhost:8080/manifest 
-{"version": "2.1", "sha": "1c7cb1f", "arch": "x86"}
+{"status":"ok","executed":true,"async":true}
+$ curl localhost:8080/manifest
+{"arch":"x86","sha":"1c7cb1f","version":"2.0.0"}
+```
+
+## Development
+
+```shell
+cp .env.dist .env # replace the environment values in this file
+docker compose -f docker-compose-local.yml up --force-recreate --build
+```
+
+Run the unit tests:
+
+```shell
+go test ./...
+# or with docker
+./ci/test.sh
 ```

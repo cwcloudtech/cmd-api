@@ -1,0 +1,76 @@
+---
+replicas: 1
+restartPolicy: Always
+
+image:
+  path: comworkio/cmd-api
+  tag: "2.0.0"
+  pullPolicy: IfNotPresent
+
+# The command run by the endpoints (API_CMD)
+api_cmd: "sleep 3; ls -l"
+
+# POST endpoints with argv (ENABLE_ARGV: enabled or disabled) and the regexp
+# the args must match (REGEXP_ARGV, strongly recommended when enabled)
+argv:
+  enabled: false
+  regexp: ""
+
+# Scripts mounted in /scripts (configmap), so api_cmd can be i.e.
+# "bash /scripts/backup.sh"
+scripts: {}
+#  backup.sh: |
+#    #!/bin/bash
+#    kubectl -n my-ns get pods
+
+log:
+  level: INFO
+  format: json
+
+# Optional Discord webhook token (notices of the command invocations)
+discord:
+  token: ""
+  username: cmd-api
+
+# Optional OpenTelemetry collector (traces, logs, metrics)
+otlp:
+  endpoint: ""
+  proto: otlp/grpc
+  tls_check: false
+  username: ""
+  password: ""
+  auth_header: ""
+
+# Extra environment variables and envFrom (secrets, configmaps)
+extraEnv: []
+extraEnvFrom: []
+
+service:
+  port: 8080
+
+ingress:
+  enable: false
+  className: ""
+  host: ""
+  path: /
+  annotations: {}
+  tls: []
+
+# Service account used by kubectl / helm inside the pod. With rbac.create,
+# a Role (or ClusterRole when rbac.clusterWide) is bound to it with the
+# given rules.
+serviceAccount:
+  create: true
+  name: ""
+rbac:
+  create: false
+  clusterWide: false
+  rules: []
+#    - apiGroups: [""]
+#      resources: ["pods"]
+#      verbs: ["get", "list"]
+
+resources: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

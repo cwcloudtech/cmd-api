@@ -1,0 +1,21 @@
+services:
+  cmd-api:
+    image: comworkio/cmd-api:latest
+    container_name: cmd-api
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: api
+    env_file:
+      - .env
+    ports:
+      - 8080:8080
+  cmd-api-tests:
+    image: comworkio/cmd-api-tests:latest
+    container_name: cmd-api-tests
+    profiles:
+      - tests
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: unit_tests

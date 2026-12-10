@@ -1,0 +1,112 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "cmd-api.fullname" . }}
+  labels:
+    {{- include "cmd-api.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      app: {{ include "cmd-api.fullname" . }}
+  template:
+    metadata:
+      labels:
+        {{- include "cmd-api.labels" . | nindent 8 }}
+      {{- if .Values.scripts }}
+      annotations:
+        checksum/scripts: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "cmd-api.serviceAccountName" . }}
+      restartPolicy: {{ .Values.restartPolicy }}
+      containers:
+        - name: cmd-api
+          image: {{ printf "%s:%s" .Values.image.path .Values.image.tag }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+          env:
+            - name: API_CMD
+              value: {{ .Values.api_cmd | quote }}
+            - name: ENABLE_ARGV
+              value: {{ ternary "enabled" "disabled" .Values.argv.enabled | quote }}
+            {{- if .Values.argv.regexp }}
+            - name: REGEXP_ARGV
+              value: {{ .Values.argv.regexp | quote }}
+            {{- end }}
+            - name: LOG_LEVEL
+              value: {{ .Values.log.level | quote }}
+            - name: LOG_FORMAT
+              value: {{ .Values.log.format | quote }}
+            {{- if .Values.discord.token }}
+            - name: DISCORD_TOKEN
+              value: {{ .Values.discord.token | quote }}
+            - name: DISCORD_USERNAME
+              value: {{ .Values.discord.username | quote }}
+            {{- end }}
+            {{- if .Values.otlp.endpoint }}
+            - name: OTEL_COLLECTOR_ENDPOINT
+              value: {{ .Values.otlp.endpoint | quote }}
+            - name: OTEL_COLLECTOR_PROTO
+              value: {{ .Values.otlp.proto | quote }}
+            - name: OTEL_COLLECTOR_TLS_CHECK
+              value: {{ .Values.otlp.tls_check | quote }}
+            {{- end }}
+            {{- if .Values.otlp.username }}
+            - name: OTEL_COLLECTOR_USERNAME
+              value: {{ .Values.otlp.username | quote }}
+            {{- end }}
+            {{- if .Values.otlp.password }}
+            - name: OTEL_COLLECTOR_PASSWORD
+              value: {{ .Values.otlp.password | quote }}
+            {{- end }}
+            {{- if .Values.otlp.auth_header }}
+            - name: OTEL_COLLECTOR_AUTH_HEADER
+              value: {{ .Values.otlp.auth_header | quote }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.extraEnvFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- if .Values.scripts }}
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+          {{- end }}
+      {{- if .Values.scripts }}
+      volumes:
+        - name: scripts
+          configMap:
+            name: {{ include "cmd-api.fullname" . }}-scripts
+            defaultMode: 0755
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

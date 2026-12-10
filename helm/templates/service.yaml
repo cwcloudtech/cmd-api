@@ -1,0 +1,14 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "cmd-api.fullname" . }}
+  labels:
+    {{- include "cmd-api.labels" . | nindent 4 }}
+spec:
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
+  selector:
+    app: {{ include "cmd-api.fullname" . }}

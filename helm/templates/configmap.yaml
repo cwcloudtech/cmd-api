@@ -1,0 +1,11 @@
+{{- if .Values.scripts }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "cmd-api.fullname" . }}-scripts
+  labels:
+    {{- include "cmd-api.labels" . | nindent 4 }}
+data:
+  {{- toYaml .Values.scripts | nindent 2 }}
+{{- end }}

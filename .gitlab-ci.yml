@@ -1,9 +1,10 @@
 stages:
-  - mirror
   - publish
+  - deliver
+  - test
 
 mirror:
-  stage: mirror
+  stage: publish
   script:
     - setsid ./ci/mirror.sh
   only:
@@ -11,32 +12,34 @@ mirror:
   tags:
     - mirror
 
-cmd-api-x86:
-  stage: publish
+build_x86:
+  stage: deliver
   script:
-    - setsid ./ci/docker-deliver.sh "cmd-api" "2.14" "x86"
+    - setsid ./ci/docker-deliver.sh "x86" "cmd-api"
   only:
     refs:
       - /^(master.*)$/
-    changes:
-      - api.py
-      - Dockerfile
+    changes: &build_trigger
+      - .gitlab-ci.yml
+      - main.go
+      - go.mod
+      - go.sum
+      - internal/**/*
+      - ci/**/*
       - docker-compose-build-x86.yml
-      - ci/docker-deliver.sh
+      - Dockerfile
+      - VERSION
   tags:
     - cmd-api
 
-cmd-api-arm:
-  stage: publish
+unit_test:
+  stage: test
   script:
-    - setsid ./ci/docker-deliver.sh "cmd-api" "2.14" "arm"
+    - setsid ./ci/test.sh
   only:
     refs:
       - /^(master.*)$/
-    changes:
-      - api.py
-      - Dockerfile.arm
-      - docker-compose-build-arm.yml
-      - ci/docker-deliver.sh
+      - merge_requests
+    changes: *build_trigger
   tags:
-    - buildarm
+    - cmd-api
