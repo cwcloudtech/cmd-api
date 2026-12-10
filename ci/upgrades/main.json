@@ -4,5 +4,11 @@
         "cred": "GIT_CWCLOUD_CREDENTIALS",
         "name": "infra-backbone",
         "yaml_path": "roles/cmd-api/defaults/main.yml"
+    },
+    {
+        "git": "https://$$CREDS@gitlab.cwcloud.tech/comwork/infrastructure/infra-playbook.git",
+        "cred": "GIT_CWCLOUD_CREDENTIALS",
+        "name": "infra-playbook",
+        "yaml_path": "roles/cmd-api/defaults/main.yml"
     }
 ]
