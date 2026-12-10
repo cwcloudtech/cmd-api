@@ -60,8 +60,14 @@ func ColorLevel(level string) string {
 	return notify.InfoBlue
 }
 
+// isStart is the START level: the notice sent when the API is up (logged
+// as info).
+func isStart(level string) bool { return strings.EqualFold(level, "start") }
+
 func emojiLevel(level string) string {
 	switch {
+	case isStart(level):
+		return ":rocket:"
 	case isDebug(level):
 		return ":mag:"
 	case isWarn(level):

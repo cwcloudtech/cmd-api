@@ -17,4 +17,8 @@ func TestNotice(t *testing.T) {
 	if got := Notice(ctx, "warn", "[cmd-api] refused"); got != "[WARN] :warning: symfony-console: [cmd-api] refused (cid = abc)" {
 		t.Errorf("with name: %q", got)
 	}
+	t.Setenv("API_CMD_NAME", "")
+	if got := Notice(context.Background(), "START", "the cmd-api API is up, version 3.2.6"); got != "[START] :rocket: the cmd-api API is up, version 3.2.6" {
+		t.Errorf("start: %q", got)
+	}
 }
