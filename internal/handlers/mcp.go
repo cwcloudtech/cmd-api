@@ -40,7 +40,8 @@ const (
 const mcpInstructions = "cmd-api exposes one shell command as an API. Call cmd_api_skill first: it describes the command, the arguments it accepts " +
 	"and the HTTP API (also available as resources and as the cmd_api_assistant prompt). Then use cmd_api_run to run the command, synchronously " +
 	"(default, you get its output) or with async=true (it runs in the background, its output goes to the server logs). Running the command can " +
-	"change things: before running it, tell the user exactly what will be run (with which arguments) and get their explicit agreement. When a run " +
+	"change things: before running it, show the user the exact command line given by the skill (with the arguments appended, if any) in a code " +
+	"block, i.e. \"This will run the following command:\" then the code block, ask \"Do you want to continue?\" and only run it once they agree. When a run " +
 	"is refused, say why and don't retry with other arguments to get around the restriction. When the instance has no arguments configured (the skill " +
 	"says so, and cmd_api_run has no argv parameter), always run the command without arguments: never add argv, options, file names or " +
 	"subcommands, even if the user asks for them (tell them the instance doesn't take any). Never repeat nor keep an API key or any other credential."
@@ -55,8 +56,11 @@ func argvEnabled() bool {
 // in the skill given to the MCP clients.
 func CommandDescription() string { return utils.GetEnv("CMD_API_DESCRIPTION", "") }
 
-// commandSkill describes the configured command, read at call time (the
-// command line itself isn't disclosed: it may hold secrets).
+// commandSkill describes the configured command, read at call time, with
+// the exact command line (API_CMD), so the agent shows the user what will
+// run before asking for their agreement. Secrets don't belong in API_CMD:
+// reference environment variables instead (expanded by the shell at run
+// time, so only their name is shown).
 func commandSkill() string {
 	var b strings.Builder
 	b.WriteString("# cmd-api: the command\n\n")
@@ -65,8 +69,16 @@ func commandSkill() string {
 	} else {
 		b.WriteString("The administrator didn't describe the command (CMD_API_DESCRIPTION): ask the user what it does before running it.\n\n")
 	}
-	if command.APICmd() == "" {
+	if cmd := command.APICmd(); cmd == "" {
 		b.WriteString("**No command is configured on this instance (API_CMD): every run is refused.**\n\n")
+	} else {
+		b.WriteString("## The command line\n\nThe command run by this instance is exactly:\n\n" + codeBlock(cmd))
+		if argvEnabled() {
+			b.WriteString("followed by the `argv` arguments, if any (a space between them).\n")
+		}
+		b.WriteString("\n**Before every run**, show it to the user (with the arguments appended, if any) and ask for their agreement, i.e.:\n\n" +
+			"> This will run the following command:\n>\n" + quoteLines(codeBlock(cmd)) + ">\n> Do you want to continue?\n\n" +
+			"Answer in the user's language, and only call cmd_api_run once they agreed. After the run, format the output for them in Markdown (a short summary first, then the relevant details as lists or tables, i.e. the space reclaimed, what was deleted).\n\n")
 	}
 	b.WriteString("## Running it with the cmd_api_run tool\n\n")
 	b.WriteString("* `async` (boolean, default `false`): `false` waits for the command and answers its standard output; `true` starts it in the background and answers right away (the output only goes to the server logs). Use `true` for long commands.\n")
@@ -369,4 +381,23 @@ func envLookup(key string) (string, bool) { return os.LookupEnv(key) }
 // (i.e. inside an MCP tool result).
 func WriteErrorLog(r *http.Request, err error) {
 	logger.Msg(r.Context(), "ERROR", fmt.Sprintf("[api] 500 on %s %s: %v", r.Method, r.URL.Path, err))
+}
+
+// codeBlock is a fenced Markdown code block, the fence longer than any
+// backtick run of the text.
+func codeBlock(text string) string {
+	fence := "```"
+	for strings.Contains(text, fence) {
+		fence += "`"
+	}
+	return fence + "\n" + text + "\n" + fence + "\n"
+}
+
+// quoteLines prefixes every line with "> " (a Markdown quote).
+func quoteLines(text string) string {
+	var b strings.Builder
+	for _, line := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
+		b.WriteString("> " + line + "\n")
+	}
+	return b.String()
 }

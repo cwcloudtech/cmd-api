@@ -100,7 +100,7 @@ See the test with docker part to get more details about those endpoints.
 
 ### MCP server
 
-`POST /v1/ai/mcp` is a [MCP](https://modelcontextprotocol.io) server (streamable HTTP, without session) that gives an AI agent (Claude Desktop, an IDE, CWCloud...) the `cmd_api_run` tool to run the command (synchronously by default with its output, or in the background with `"async": true`, with an optional `argv` going through the same `ENABLE_ARGV` / `REGEXP_ARGV` checks), and the skills describing the command (`CMD_API_DESCRIPTION`, the accepted arguments; the command line itself isn't disclosed) and the HTTP API, as the `cmd_api_skill` tool, as resources and as the `cmd_api_assistant` prompt.
+`POST /v1/ai/mcp` is a [MCP](https://modelcontextprotocol.io) server (streamable HTTP, without session) that gives an AI agent (Claude Desktop, an IDE, CWCloud...) the `cmd_api_run` tool to run the command (synchronously by default with its output, or in the background with `"async": true`, with an optional `argv` going through the same `ENABLE_ARGV` / `REGEXP_ARGV` checks), and the skills describing the command (`CMD_API_DESCRIPTION`, the exact command line, so the agent shows it to the user and asks "Do you want to continue?" before running it, and the accepted arguments; don't put secrets in `API_CMD`, reference environment variables instead) and the HTTP API, as the `cmd_api_skill` tool, as resources and as the `cmd_api_assistant` prompt.
 
 ```json
 {

@@ -315,8 +315,8 @@ func TestMCP(t *testing.T) {
 	}
 
 	text, isErr := toolText(t, mcpCall(t, url, "tools/call", `{"name":"cmd_api_skill"}`))
-	if isErr || !strings.Contains(text, "says hello") || !strings.Contains(text, "^[a-z]+$") || strings.Contains(text, "echo hello") {
-		t.Errorf("skill (must describe without disclosing API_CMD): %s", text)
+	if isErr || !strings.Contains(text, "says hello") || !strings.Contains(text, "^[a-z]+$") || !strings.Contains(text, "```\necho hello\n```") || !strings.Contains(text, "Do you want to continue?") {
+		t.Errorf("skill (must describe the command, show the command line and ask before running): %s", text)
 	}
 
 	text, isErr = toolText(t, mcpCall(t, url, "tools/call", `{"name":"cmd_api_run","arguments":{}}`))
