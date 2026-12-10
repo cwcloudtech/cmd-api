@@ -8,7 +8,7 @@ mirror:
   script:
     - setsid ./ci/mirror.sh
   only:
-    - /^(master.*)$/
+    - /^(main.*)$/
   tags:
     - mirror
 
@@ -18,7 +18,7 @@ build_x86:
     - setsid ./ci/docker-deliver.sh "x86" "cmd-api"
   only:
     refs:
-      - /^(master.*)$/
+      - /^(main.*)$/
     changes: &build_trigger
       - .gitlab-ci.yml
       - main.go
@@ -38,7 +38,7 @@ unit_test:
     - setsid ./ci/test.sh
   only:
     refs:
-      - /^(master.*)$/
+      - /^(main.*)$/
       - merge_requests
     changes: *build_trigger
   tags:

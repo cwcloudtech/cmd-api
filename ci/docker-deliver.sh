@@ -12,7 +12,7 @@ tag_and_push() {
   docker push "comworkio/${2}:${1}"
 }
 
-cd "${REPO_PATH}" && git pull origin master || :
+cd "${REPO_PATH}" && git pull origin main || :
 VERSION="$(cat VERSION)"
 git config --global user.email "${GIT_EMAIL}"
 git config --global user.name "${GIT_EMAIL}"
