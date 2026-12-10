@@ -1,5 +1,7 @@
 # CMD Api
 
+<p align="center"><img src="assets/logo.png" alt="cmd-api" width="200" /></p>
+
 Do you want to expose a piece of shell as a Restful API without having to worry about looking for a complex or non-existent FaaS solution on your cloud provider? This is for you!
 
 This is the low cost FaaS that can be run wherever there is an OCI container runtime (designed for Kubernetes: kubectl and helm are shipped in the image).
