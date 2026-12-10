@@ -1,11 +1,13 @@
 // Package router wires the chi routes, the same as the Flask ones:
 //
-//	GET       /                                  Swagger UI for a browser (Accept: text/html), healthcheck otherwise
+// Every endpoint also answers with the /v1 prefix (i.e. /v1/health, /v1/cmd).
+//
+//	GET       /, /v1, /v1/                       Swagger UI for a browser (Accept: text/html), healthcheck otherwise
 //	GET       /health, /health/                  healthcheck
 //	GET, POST /cmd, /cmd-api (+ trailing slash)  synchronous command
 //	GET, POST /cmd/async, /cmd-api/async (+ /)   asynchronous command
 //	GET       /manifest, /manifest/              manifest.json
-//	GET       /metrics, /v1/metrics              Prometheus metrics
+//	GET       /metrics                           Prometheus metrics
 //	GET       /openapi.json                      OpenAPI document (generated from this router)
 //	GET       /favicon.ico, /favicon.png         documentation pages icon
 //
@@ -32,8 +34,10 @@ func New(prom http.Handler, version string) http.Handler {
 	r := chi.NewRouter()
 	r.Use(cid.Middleware, metrics.Middleware, recoverer, spanName)
 
-	r.Get("/", handlers.Root)
-	for _, p := range handlers.HealthRoutes[1:] {
+	for _, p := range handlers.RootRoutes {
+		r.Get(p, handlers.Root)
+	}
+	for _, p := range handlers.HealthRoutes {
 		r.Get(p, handlers.GetHealth)
 	}
 	for _, p := range handlers.CmdRoutes {

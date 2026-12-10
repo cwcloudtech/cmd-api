@@ -55,7 +55,7 @@ func decode(t *testing.T, body string) map[string]any {
 
 func TestHealthPayloadOnEveryRoute(t *testing.T) {
 	srv := newServer(t)
-	for _, p := range handlers.HealthRoutes {
+	for _, p := range append(append([]string{}, handlers.RootRoutes...), handlers.HealthRoutes...) {
 		resp, body := call(t, http.MethodGet, srv.URL+p, "")
 		if resp.StatusCode != 200 || strings.TrimSpace(body) != `{"status":"ok","alive":true}` || resp.Header.Get("X-Cid") == "" {
 			t.Errorf("%s: %d %s", p, resp.StatusCode, body)
@@ -65,8 +65,32 @@ func TestHealthPayloadOnEveryRoute(t *testing.T) {
 
 func TestRootServesSwaggerToBrowsers(t *testing.T) {
 	srv := newServer(t)
-	resp, body := call(t, http.MethodGet, srv.URL+"/", "", "Accept", "text/html,application/xhtml+xml")
-	if resp.StatusCode != 200 || !strings.Contains(body, "swagger-ui") {
+	for _, p := range handlers.RootRoutes {
+		resp, body := call(t, http.MethodGet, srv.URL+p, "", "Accept", "text/html,application/xhtml+xml")
+		if resp.StatusCode != 200 || !strings.Contains(body, "swagger-ui") {
+			t.Errorf("%s: %d %s", p, resp.StatusCode, body)
+		}
+	}
+}
+
+func TestEveryEndpointAnswersWithV1(t *testing.T) {
+	for _, group := range [][]string{handlers.HealthRoutes, handlers.CmdRoutes, handlers.AsyncCmdRoutes, handlers.ManifestRoutes, handlers.MetricsRoutes} {
+		var plain, v1 []string
+		for _, p := range group {
+			if strings.HasPrefix(p, "/v1/") {
+				v1 = append(v1, strings.TrimPrefix(p, "/v1"))
+			} else {
+				plain = append(plain, p)
+			}
+		}
+		if strings.Join(plain, ",") != strings.Join(v1, ",") {
+			t.Errorf("missing /v1 variants: %v vs %v", plain, v1)
+		}
+	}
+	t.Setenv("API_CMD", "echo v1")
+	srv := newServer(t)
+	resp, body := call(t, http.MethodGet, srv.URL+"/v1/cmd", "")
+	if resp.StatusCode != 200 || decode(t, body)["details"] != "v1\n" {
 		t.Fatalf("%d %s", resp.StatusCode, body)
 	}
 }

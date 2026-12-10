@@ -20,13 +20,24 @@ var (
 // PromText documents the Prometheus text exposition.
 type PromText string
 
-// Route groups, the same as the Flask resources.
+// WithV1 returns the routes followed by the same routes prefixed with /v1:
+// every endpoint answers with or without the /v1 prefix.
+func WithV1(routes ...string) []string {
+	all := append([]string{}, routes...)
+	for _, r := range routes {
+		all = append(all, "/v1"+r)
+	}
+	return all
+}
+
+// Route groups, the same as the Flask resources, with and without /v1.
 var (
-	HealthRoutes   = []string{"/", "/health", "/health/"}
-	CmdRoutes      = []string{"/cmd", "/cmd-api", "/cmd/", "/cmd-api/"}
-	AsyncCmdRoutes = []string{"/cmd/async", "/cmd-api/async", "/cmd/async/", "/cmd-api/async/"}
-	ManifestRoutes = []string{"/manifest", "/manifest/"}
-	MetricsRoutes  = []string{"/metrics", "/v1/metrics"}
+	RootRoutes     = []string{"/", "/v1", "/v1/"}
+	HealthRoutes   = WithV1("/health", "/health/")
+	CmdRoutes      = WithV1("/cmd", "/cmd-api", "/cmd/", "/cmd-api/")
+	AsyncCmdRoutes = WithV1("/cmd/async", "/cmd-api/async", "/cmd/async/", "/cmd-api/async/")
+	ManifestRoutes = WithV1("/manifest", "/manifest/")
+	MetricsRoutes  = WithV1("/metrics")
 )
 
 var (
@@ -84,7 +95,9 @@ func EndpointDocs() map[string]openapi.EndpointDoc {
 	for _, p := range HealthRoutes {
 		docs["GET "+p] = health
 	}
-	docs["GET /"] = root
+	for _, p := range RootRoutes {
+		docs["GET "+p] = root
+	}
 	for _, p := range ManifestRoutes {
 		docs["GET "+p] = manifest
 	}

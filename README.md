@@ -76,12 +76,14 @@ N.B:
 
 ### The endpoints
 
-* `/`: the Swagger UI when opened with a browser, the healthcheck otherwise (i.e. with curl or a probe)
+Every endpoint also answers with the `/v1` prefix (i.e. `/v1/health` or `/health`, `/v1/cmd` or `/cmd`), with or without trailing slash.
+
+* `/` (or `/v1/`): the Swagger UI when opened with a browser, the healthcheck otherwise (i.e. with curl or a probe)
 * `/health`: healthcheck endpoint
 * `/cmd` or `/cmd-api`: synchronous execution of the command (you'll get the output in the http response body)
 * `/cmd/async` or `/cmd-api/async`: asynchronous execution of the command (you won't get the output in the http response body, it goes to the logs)
 * `/manifest`: get the manifest informations
-* `/metrics` or `/v1/metrics`: Prometheus metrics (`cmd_api_commands_total`, `cmd_api_command_duration_seconds`, `cmd_api_async_commands_running`, HTTP requests, Go runtime)
+* `/metrics`: Prometheus metrics (`cmd_api_commands_total`, `cmd_api_command_duration_seconds`, `cmd_api_async_commands_running`, HTTP requests, Go runtime)
 * `/openapi.json`: the OpenAPI specification (generated from the routes, with the request and response payloads)
 
 Every response carries a `X-Cid` correlation id header (sent back if you provide one), which is also in the logs, the traces and the Discord notices. When the command fails (non zero exit code), the API answers a 500 with a generic reason and the cid, the output is in the logs.
