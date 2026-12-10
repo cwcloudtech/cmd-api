@@ -4,7 +4,7 @@ restartPolicy: Always
 
 image:
   path: comworkio/cmd-api
-  tag: "3.1.0"
+  tag: "3.2.0"
   pullPolicy: IfNotPresent
 
 # The command run by the endpoints (API_CMD)
@@ -15,6 +15,10 @@ api_cmd: "sleep 3; ls -l"
 argv:
   enabled: false
   regexp: ""
+
+# Name of this instance in the logs and the Discord notices (API_CMD_NAME),
+# the release fullname by default
+name: ""
 
 # What the command does, for the AI agents using the MCP server (/v1/ai/mcp)
 description: ""

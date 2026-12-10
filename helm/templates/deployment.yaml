@@ -39,6 +39,8 @@ spec:
           env:
             - name: API_CMD
               value: {{ .Values.api_cmd | quote }}
+            - name: API_CMD_NAME
+              value: {{ default (include "cmd-api.fullname" .) .Values.name | quote }}
             - name: ENABLE_ARGV
               value: {{ ternary "enabled" "disabled" .Values.argv.enabled | quote }}
             {{- if .Values.argv.regexp }}

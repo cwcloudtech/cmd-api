@@ -65,6 +65,7 @@ N.B:
 * `CMD_API_RUN_PORT`(optional): api port (default binded to `8080`)
 * `FLASK_RUN_HOST` / `FLASK_RUN_PORT`(optional): the names of the former Flask version, still supported. Every `FLASK_XXX` variable can also be set as `CMD_API_XXX`, which takes precedence
 * `CMD_API_KEY`(optional): when it's set, the command endpoints (`/cmd`, `/cmd-api`, `/cmd/async`... with or without `/v1`) and the MCP server (`/v1/ai/mcp`) need this key in the `X-Api-Key` header (or `Authorization: Bearer <key>` for the MCP server), otherwise they answer `401`. The healthcheck, the manifest and the metrics stay open
+* `API_CMD_NAME`(optional): the name of this instance (i.e. the tenant or what the command is for, when several cmd-api run on the same machine). When it's set, it's in every log line (`cmd_name`), the OpenTelemetry resource and the Discord notifications (`[INFO] :zap: <name>: ...`)
 * `CMD_API_DESCRIPTION`(optional): what the command does, given to the AI agents by the MCP server
 * `MANIFEST_FILE_PATH`(optional): a json manifest file path (a file that you can override to provide apps information like the version built etc, default `/manifest.json`)
 * `LOG_LEVEL`(optional): `DEBUG`, `INFO` (default), `WARN` or `ERROR`

@@ -14,6 +14,7 @@ import (
 
 	"cmd-api/internal/cid"
 	"cmd-api/internal/notify"
+	"cmd-api/internal/telemetry"
 	"cmd-api/internal/utils"
 )
 
@@ -88,8 +89,13 @@ func Quiet(ctx context.Context, level, message string, attrs ...any) {
 	slog.Default().Log(ctx, slogLevel(level), message, attrs...)
 }
 
-// Notice is the Discord text of a message: "[LEVEL] :emoji: message (cid = …)".
+// Notice is the Discord text of a message: "[LEVEL] :emoji: message (cid = …)",
+// prefixed by the instance name ("[LEVEL] :emoji: <API_CMD_NAME>: message")
+// when API_CMD_NAME is set.
 func Notice(ctx context.Context, level, message string) string {
+	if name := telemetry.InstanceName(); name != "" {
+		message = name + ": " + message
+	}
 	text := fmt.Sprintf("[%s] %s %s", strings.ToUpper(level), emojiLevel(level), message)
 	if id := cid.Get(ctx); id != "" {
 		text += fmt.Sprintf(" (cid = %s)", id)

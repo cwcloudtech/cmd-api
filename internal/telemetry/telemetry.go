@@ -70,12 +70,21 @@ func (c Config) Enabled() bool { return utils.IsEnabled(c.Endpoint) }
 // than being a bare host:port.
 func (c Config) IsURL() bool { return strings.Contains(c.Endpoint, "://") }
 
+// InstanceName is API_CMD_NAME: optional, the name of this instance (i.e.
+// the cmd_name of the ansible role), in every log line, Discord notice and
+// OTEL resource when it's set.
+func InstanceName() string { return utils.GetEnv("API_CMD_NAME", "") }
+
 // Resource is the OTEL resource shared by traces, metrics and logs.
 func (c Config) Resource() *resource.Resource {
-	return resource.NewSchemaless(
+	attrs := []attribute.KeyValue{
 		attribute.String("service.name", ServiceName),
 		attribute.String("service.version", c.Version),
-	)
+	}
+	if name := InstanceName(); name != "" {
+		attrs = append(attrs, attribute.String("service.instance.id", name), attribute.String("cmd_name", name))
+	}
+	return resource.NewSchemaless(attrs...)
 }
 
 // SlogLevel maps LOG_LEVEL (DEBUG/NOTICE, INFO, WARN/WARNING, ERROR/FATAL/CRIT).
@@ -118,7 +127,11 @@ func Setup(ctx context.Context, cfg Config) (func(context.Context) error, error)
 		otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithResource(res)))
 	}
 
-	slog.SetDefault(slog.New(&contextHandler{next: newMultiHandler(handlers)}).With("service", ServiceName))
+	logger := slog.New(&contextHandler{next: newMultiHandler(handlers)}).With("service", ServiceName)
+	if name := InstanceName(); name != "" {
+		logger = logger.With("cmd_name", name)
+	}
+	slog.SetDefault(logger)
 
 	return func(ctx context.Context) error {
 		var errs []error
