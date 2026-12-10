@@ -85,7 +85,7 @@ N.B:
 
 Every endpoint also answers with the `/v1` prefix (i.e. `/v1/health` or `/health`, `/v1/cmd` or `/cmd`), with or without trailing slash.
 
-* `/` (or `/v1/`): the Swagger UI when opened with a browser, the healthcheck otherwise (i.e. with curl or a probe)
+* `/` (or `/v1/`): the Swagger UI (like storage-bridge), whatever the client; the healthcheck is `/health`
 * `/health`: healthcheck endpoint
 * `/cmd` or `/cmd-api`: synchronous execution of the command (you'll get the output in the http response body)
 * `/cmd/async` or `/cmd-api/async`: asynchronous execution of the command (you won't get the output in the http response body, it goes to the logs)

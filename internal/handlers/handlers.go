@@ -11,7 +11,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"strings"
 	"time"
 
 	"go.opentelemetry.io/otel"
@@ -100,21 +99,6 @@ func writeRefusal(w http.ResponseWriter, r *http.Request, ref *command.Refusal) 
 
 func span(r *http.Request, name string) (context.Context, trace.Span) {
 	return otel.Tracer(telemetry.ServiceName).Start(r.Context(), name)
-}
-
-// WantsHTML is true for a browser (Accept: text/html).
-func WantsHTML(r *http.Request) bool {
-	return strings.Contains(r.Header.Get("Accept"), "text/html")
-}
-
-// Root is GET /: the Swagger UI for a browser, the healthcheck payload for
-// everything else (probes, curl...), so the former healthcheck keeps working.
-func Root(w http.ResponseWriter, r *http.Request) {
-	if WantsHTML(r) {
-		SwaggerUI(w, r)
-		return
-	}
-	GetHealth(w, r)
 }
 
 // GetHealth is GET /health and /health/.

@@ -55,7 +55,7 @@ func decode(t *testing.T, body string) map[string]any {
 
 func TestHealthPayloadOnEveryRoute(t *testing.T) {
 	srv := newServer(t)
-	for _, p := range append(append([]string{}, handlers.RootRoutes...), handlers.HealthRoutes...) {
+	for _, p := range handlers.HealthRoutes {
 		resp, body := call(t, http.MethodGet, srv.URL+p, "")
 		if resp.StatusCode != 200 || strings.TrimSpace(body) != `{"status":"ok","alive":true}` || resp.Header.Get("X-Cid") == "" {
 			t.Errorf("%s: %d %s", p, resp.StatusCode, body)
@@ -63,11 +63,11 @@ func TestHealthPayloadOnEveryRoute(t *testing.T) {
 	}
 }
 
-func TestRootServesSwaggerToBrowsers(t *testing.T) {
+func TestRootServesSwagger(t *testing.T) {
 	srv := newServer(t)
 	for _, p := range handlers.RootRoutes {
-		resp, body := call(t, http.MethodGet, srv.URL+p, "", "Accept", "text/html,application/xhtml+xml")
-		if resp.StatusCode != 200 || !strings.Contains(body, "swagger-ui") {
+		resp, body := call(t, http.MethodGet, srv.URL+p, "")
+		if resp.StatusCode != 200 || !strings.Contains(body, "swagger-ui") || !strings.HasPrefix(resp.Header.Get("Content-Type"), "text/html") {
 			t.Errorf("%s: %d %s", p, resp.StatusCode, body)
 		}
 	}

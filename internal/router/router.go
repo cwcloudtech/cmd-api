@@ -36,7 +36,7 @@ func New(prom http.Handler, version string) http.Handler {
 	r.Use(cid.Middleware, metrics.Middleware, recoverer, spanName)
 
 	for _, p := range handlers.RootRoutes {
-		r.Get(p, handlers.Root)
+		r.Get(p, handlers.SwaggerUI)
 	}
 	for _, p := range handlers.HealthRoutes {
 		r.Get(p, handlers.GetHealth)

@@ -8,8 +8,9 @@ import (
 	"cmd-api/internal/openapi"
 )
 
-// DocsRoutes are the documentation routes, left out of the spec.
-var DocsRoutes = map[string]bool{"/openapi.json": true, "/favicon.ico": true, "/favicon.png": true}
+// DocsRoutes are the documentation routes (the Swagger UI on the root
+// routes included), left out of the spec.
+var DocsRoutes = map[string]bool{"/": true, "/v1": true, "/v1/": true, "/openapi.json": true, "/favicon.ico": true, "/favicon.png": true}
 
 // CIDParam / CIDHeader document the correlation id handled by the cid middleware.
 var (
@@ -32,7 +33,7 @@ func WithV1(routes ...string) []string {
 
 // Route groups, the same as the Flask resources, with and without /v1.
 var (
-	RootRoutes     = []string{"/", "/v1", "/v1/"}
+	RootRoutes     = []string{"/", "/v1", "/v1/"} // the Swagger UI, like storage-bridge (the healthcheck is /health)
 	HealthRoutes   = WithV1("/health", "/health/")
 	CmdRoutes      = WithV1("/cmd", "/cmd-api", "/cmd/", "/cmd-api/")
 	AsyncCmdRoutes = WithV1("/cmd/async", "/cmd-api/async", "/cmd/async/", "/cmd-api/async/")
@@ -53,8 +54,6 @@ var (
 // listed (a test checks it).
 func EndpointDocs() map[string]openapi.EndpointDoc {
 	health := openapi.EndpointDoc{Tag: "Health", Summary: "Healthcheck", Answer: reflect.TypeFor[Health](), AnswerDescription: "The API is alive"}
-	root := health
-	root.Summary = "Healthcheck (a browser asking for text/html gets this Swagger UI instead)"
 	manifest := openapi.EndpointDoc{
 		Tag:                "Manifest",
 		Summary:            "Version of the deployed image",
@@ -112,9 +111,6 @@ func EndpointDocs() map[string]openapi.EndpointDoc {
 	for _, p := range HealthRoutes {
 		docs["GET "+p] = health
 	}
-	for _, p := range RootRoutes {
-		docs["GET "+p] = root
-	}
 	for _, p := range ManifestRoutes {
 		docs["GET "+p] = manifest
 	}
@@ -161,7 +157,7 @@ const swaggerUIPage = `<!doctype html>
 </html>
 `
 
-// SwaggerUI serves the Swagger UI page pointed at /openapi.json.
+// SwaggerUI serves the Swagger UI page (GET /, /v1, /v1/) pointed at /openapi.json.
 func SwaggerUI(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = w.Write([]byte(swaggerUIPage))
