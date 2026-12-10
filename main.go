@@ -65,7 +65,7 @@ func main() {
 		_ = shutdownTelemetry(sctx)
 	}()
 
-	logger.Msg(ctx, "START", fmt.Sprintf("the cmd-api API is up, version %s (listening on %s)", version(), addr))
+	logger.Msg(ctx, "INFO", fmt.Sprintf("[main] cmd-api %s listening on %s", version(), addr))
 	if command.APICmd() == "" {
 		logger.Quiet(ctx, "WARN", "[main] API_CMD is not defined: the command endpoints will answer 403")
 	}

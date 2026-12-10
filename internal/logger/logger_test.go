@@ -18,7 +18,7 @@ func TestNotice(t *testing.T) {
 		t.Errorf("with name: %q", got)
 	}
 	t.Setenv("API_CMD_NAME", "")
-	if got := Notice(context.Background(), "START", "the cmd-api API is up, version 3.2.6"); got != "[START] :rocket: the cmd-api API is up, version 3.2.6" {
-		t.Errorf("start: %q", got)
+	if got := Notice(context.Background(), "INFO", "[main] cmd-api 3.2.7 listening on 0.0.0.0:8080"); got != "[INFO] :zap: [main] cmd-api 3.2.7 listening on 0.0.0.0:8080" {
+		t.Errorf("startup: %q", got)
 	}
 }
