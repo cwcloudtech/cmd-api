@@ -45,6 +45,17 @@ spec:
             - name: REGEXP_ARGV
               value: {{ .Values.argv.regexp | quote }}
             {{- end }}
+            {{- if .Values.description }}
+            - name: CMD_API_DESCRIPTION
+              value: {{ .Values.description | quote }}
+            {{- end }}
+            {{- if or .Values.apiKey.value .Values.apiKey.existingSecret }}
+            - name: CMD_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ default (printf "%s-api-key" (include "cmd-api.fullname" .)) .Values.apiKey.existingSecret }}
+                  key: {{ ternary .Values.apiKey.existingSecretKey "api-key" (not (empty .Values.apiKey.existingSecret)) }}
+            {{- end }}
             - name: LOG_LEVEL
               value: {{ .Values.log.level | quote }}
             - name: LOG_FORMAT

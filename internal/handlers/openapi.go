@@ -38,12 +38,15 @@ var (
 	AsyncCmdRoutes = WithV1("/cmd/async", "/cmd-api/async", "/cmd/async/", "/cmd-api/async/")
 	ManifestRoutes = WithV1("/manifest", "/manifest/")
 	MetricsRoutes  = WithV1("/metrics")
+	MCPRoutes      = WithV1("/ai/mcp")
 )
 
 var (
-	refusal = openapi.ErrorDoc{Status: "403", Description: "API_CMD isn't defined, ENABLE_ARGV isn't \"enabled\" or argv doesn't match REGEXP_ARGV (or contains a forbidden character: ' \" & ; | \\ $)", Body: reflect.TypeFor[Failure]()}
-	badArgv = openapi.ErrorDoc{Status: "400", Description: "argv is missing or empty (bad_request)", Body: reflect.TypeFor[Failure]()}
-	failed  = openapi.ErrorDoc{Status: "500", Description: "The command exited with a non zero status (generic reason + cid, the output is in the logs)", Body: reflect.TypeFor[Failure]()}
+	refusal      = openapi.ErrorDoc{Status: "403", Description: "API_CMD isn't defined, ENABLE_ARGV isn't \"enabled\" or argv doesn't match REGEXP_ARGV (or contains a forbidden character: ' \" & ; | \\ $)", Body: reflect.TypeFor[Failure]()}
+	badArgv      = openapi.ErrorDoc{Status: "400", Description: "argv is missing or empty (bad_request)", Body: reflect.TypeFor[Failure]()}
+	unauthorized = openapi.ErrorDoc{Status: "401", Description: "CMD_API_KEY is set and the X-Api-Key header is missing or wrong", Body: reflect.TypeFor[Failure]()}
+	apiKeyParam  = openapi.Param{Name: APIKeyHeader, Description: "The API key, required when the instance sets CMD_API_KEY"}
+	failed       = openapi.ErrorDoc{Status: "500", Description: "The command exited with a non zero status (generic reason + cid, the output is in the logs)", Body: reflect.TypeFor[Failure]()}
 )
 
 // EndpointDocs maps "METHOD /route" to its tag and bodies; every route is
@@ -71,27 +74,41 @@ func EndpointDocs() map[string]openapi.EndpointDoc {
 	getCmd := openapi.EndpointDoc{
 		Tag: "Command", Summary: "Run API_CMD and get its output",
 		Answer: reflect.TypeFor[CmdResult](), AnswerDescription: "The command ran, details is its standard output",
-		Errors: []openapi.ErrorDoc{refusal, failed},
+		Header: []openapi.Param{apiKeyParam}, Errors: []openapi.ErrorDoc{unauthorized, refusal, failed},
 	}
 	postCmd := openapi.EndpointDoc{
 		Tag: "Command", Summary: "Run API_CMD followed by argv and get its output",
 		Body:   reflect.TypeFor[CmdRequest](),
 		Answer: reflect.TypeFor[CmdResult](), AnswerDescription: "The command ran, details is its standard output",
-		Errors: []openapi.ErrorDoc{badArgv, refusal, failed},
+		Header: []openapi.Param{apiKeyParam}, Errors: []openapi.ErrorDoc{badArgv, unauthorized, refusal, failed},
 	}
 	getAsync := openapi.EndpointDoc{
 		Tag: "Async command", Summary: "Run API_CMD in the background",
 		Answer: reflect.TypeFor[AsyncResult](), AnswerDescription: "The command was started, its output goes to the logs",
-		Errors: []openapi.ErrorDoc{refusal},
+		Header: []openapi.Param{apiKeyParam}, Errors: []openapi.ErrorDoc{unauthorized, refusal},
 	}
 	postAsync := openapi.EndpointDoc{
 		Tag: "Async command", Summary: "Run API_CMD followed by argv in the background",
 		Body:   reflect.TypeFor[CmdRequest](),
 		Answer: reflect.TypeFor[AsyncResult](), AnswerDescription: "The command was started, its output goes to the logs",
-		Errors: []openapi.ErrorDoc{badArgv, refusal},
+		Header: []openapi.Param{apiKeyParam}, Errors: []openapi.ErrorDoc{badArgv, unauthorized, refusal},
 	}
 
+	mcp := openapi.EndpointDoc{
+		Tag: "MCP", Summary: "MCP server (JSON-RPC 2.0, streamable HTTP without session): the cmd_api_run tool (sync by default, async=true) and the skills",
+		Body:   reflect.TypeFor[MCPRequestDoc](),
+		Header: []openapi.Param{apiKeyParam, {Name: "Authorization", Description: "Bearer <API key>, an alternative to X-Api-Key for the MCP clients"}},
+		Answer: reflect.TypeFor[MCPResponseDoc](), AnswerDescription: "The JSON-RPC answer (202 without body for a notification)",
+		Errors: []openapi.ErrorDoc{unauthorized},
+	}
+	mcpNoStream := openapi.EndpointDoc{Tag: "MCP", Summary: "No server stream nor session: answers 405, use POST", Failure: reflect.TypeFor[MCPResponseDoc](), FailureStatus: "405"}
+
 	docs := map[string]openapi.EndpointDoc{}
+	for _, p := range MCPRoutes {
+		docs["POST "+p] = mcp
+		docs["GET "+p] = mcpNoStream
+		docs["DELETE "+p] = mcpNoStream
+	}
 	for _, p := range HealthRoutes {
 		docs["GET "+p] = health
 	}

@@ -64,6 +64,8 @@ N.B:
 * `CMD_API_RUN_HOST`(optional): api address (default binded to `0.0.0.0`, shouldn't change on a Kubernetes context)
 * `CMD_API_RUN_PORT`(optional): api port (default binded to `8080`)
 * `FLASK_RUN_HOST` / `FLASK_RUN_PORT`(optional): the names of the former Flask version, still supported. Every `FLASK_XXX` variable can also be set as `CMD_API_XXX`, which takes precedence
+* `CMD_API_KEY`(optional): when it's set, the command endpoints (`/cmd`, `/cmd-api`, `/cmd/async`... with or without `/v1`) and the MCP server (`/v1/ai/mcp`) need this key in the `X-Api-Key` header (or `Authorization: Bearer <key>` for the MCP server), otherwise they answer `401`. The healthcheck, the manifest and the metrics stay open
+* `CMD_API_DESCRIPTION`(optional): what the command does, given to the AI agents by the MCP server
 * `MANIFEST_FILE_PATH`(optional): a json manifest file path (a file that you can override to provide apps information like the version built etc, default `/manifest.json`)
 * `LOG_LEVEL`(optional): `DEBUG`, `INFO` (default), `WARN` or `ERROR`
 * `LOG_FORMAT`(optional): `json` (default) or `text`
@@ -84,11 +86,28 @@ Every endpoint also answers with the `/v1` prefix (i.e. `/v1/health` or `/health
 * `/cmd/async` or `/cmd-api/async`: asynchronous execution of the command (you won't get the output in the http response body, it goes to the logs)
 * `/manifest`: get the manifest informations
 * `/metrics`: Prometheus metrics (`cmd_api_commands_total`, `cmd_api_command_duration_seconds`, `cmd_api_async_commands_running`, HTTP requests, Go runtime)
+* `/v1/ai/mcp`: the MCP server, see below
 * `/openapi.json`: the OpenAPI specification (generated from the routes, with the request and response payloads)
 
 Every response carries a `X-Cid` correlation id header (sent back if you provide one), which is also in the logs, the traces and the Discord notices. When the command fails (non zero exit code), the API answers a 500 with a generic reason and the cid, the output is in the logs.
 
 See the test with docker part to get more details about those endpoints.
+
+### MCP server
+
+`POST /v1/ai/mcp` is a [MCP](https://modelcontextprotocol.io) server (streamable HTTP, without session) that gives an AI agent (Claude Desktop, an IDE, CWCloud...) the `cmd_api_run` tool to run the command (synchronously by default with its output, or in the background with `"async": true`, with an optional `argv` going through the same `ENABLE_ARGV` / `REGEXP_ARGV` checks), and the skills describing the command (`CMD_API_DESCRIPTION`, the accepted arguments; the command line itself isn't disclosed) and the HTTP API, as the `cmd_api_skill` tool, as resources and as the `cmd_api_assistant` prompt.
+
+```json
+{
+  "mcpServers": {
+    "cmd-api": {
+      "type": "http",
+      "url": "https://cmd-api.example.com/v1/ai/mcp",
+      "headers": { "X-Api-Key": "<CMD_API_KEY>" }
+    }
+  }
+}
+```
 
 ## Test with docker
 

@@ -159,40 +159,51 @@ func (inv invocation) describe(r *http.Request) string {
 	return d + ")"
 }
 
-// prepare runs the same checks, in the same order, as the Flask resources:
-// API_CMD defined (403), argv present (400), argv enabled and matching (403).
-// It answers the refusal itself and returns false.
-func prepare(w http.ResponseWriter, r *http.Request, inv *invocation) bool {
-	ctx := r.Context()
-	refuse := func(ref *command.Refusal) bool {
-		metrics.CommandRefused(ctx, inv.mode, inv.post, ref.Status)
-		logger.Msg(ctx, "WARN", fmt.Sprintf("[cmd-api] refused %s: %d %s", inv.describe(r), ref.Code, ref.Reason))
-		writeRefusal(w, r, ref)
-		return false
-	}
+// validate runs the same checks, in the same order, as the Flask resources:
+// API_CMD defined (403), then with argv: argv present (400), argv enabled
+// and matching (403). parse gives the argv (from the POST body, or from the
+// MCP tool arguments). An invalid REGEXP_ARGV is an error (a 500).
+func validate(inv *invocation, parse func() (string, *command.Refusal)) (*command.Refusal, error) {
 	if ref := command.CheckDefined(); ref != nil {
-		return refuse(ref)
+		return ref, nil
 	}
 	if !inv.post {
-		return true
+		return nil, nil
 	}
-	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
-	if err != nil {
-		return refuse(&command.Refusal{Code: 400, Status: "bad_request", Reason: "unreadable body"})
-	}
-	argv, ref := command.ParseArgv(body)
+	argv, ref := parse()
 	if ref != nil {
-		return refuse(ref)
+		return ref, nil
 	}
 	inv.argv = argv
-	ref, err = command.CheckArgv(argv)
+	return command.CheckArgv(argv)
+}
+
+// refused records and notifies a refused invocation.
+func refused(ctx context.Context, r *http.Request, inv invocation, ref *command.Refusal) {
+	metrics.CommandRefused(ctx, inv.mode, inv.post, ref.Status)
+	logger.Msg(ctx, "WARN", fmt.Sprintf("[cmd-api] refused %s: %d %s", inv.describe(r), ref.Code, ref.Reason))
+}
+
+// prepare validates an HTTP invocation; it answers the refusal itself and
+// returns false.
+func prepare(w http.ResponseWriter, r *http.Request, inv *invocation) bool {
+	ctx := r.Context()
+	ref, err := validate(inv, func() (string, *command.Refusal) {
+		body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+		if err != nil {
+			return "", &command.Refusal{Code: 400, Status: "bad_request", Reason: "unreadable body"}
+		}
+		return command.ParseArgv(body)
+	})
 	if err != nil {
 		metrics.CommandRefused(ctx, inv.mode, inv.post, "error")
 		WriteError(w, r, http.StatusInternalServerError, "", err)
 		return false
 	}
 	if ref != nil {
-		return refuse(ref)
+		refused(ctx, r, *inv, ref)
+		writeRefusal(w, r, ref)
+		return false
 	}
 	return true
 }
@@ -227,6 +238,18 @@ func execute(ctx context.Context, r *http.Request, inv invocation) (string, erro
 	return out, nil
 }
 
+// startAsync runs the command in the background: it outlives the request but
+// keeps its cid and trace.
+func startAsync(ctx context.Context, r *http.Request, inv invocation) {
+	bg := context.WithoutCancel(ctx)
+	req := r.Clone(bg)
+	metrics.AsyncStarted()
+	command.Async(func() {
+		defer metrics.AsyncFinished()
+		_, _ = execute(bg, req, inv)
+	})
+}
+
 func runSync(w http.ResponseWriter, r *http.Request, post bool) {
 	ctx, s := span(r, "cmd-api-cmd-route")
 	defer s.End()
@@ -252,14 +275,7 @@ func runAsync(w http.ResponseWriter, r *http.Request, post bool) {
 	if !prepare(w, r, &inv) {
 		return
 	}
-	// the command outlives the request but keeps its cid and trace
-	bg := context.WithoutCancel(ctx)
-	req := r.Clone(bg)
-	metrics.AsyncStarted()
-	command.Async(func() {
-		defer metrics.AsyncFinished()
-		_, _ = execute(bg, req, inv)
-	})
+	startAsync(ctx, r, inv)
 	WriteJSON(w, http.StatusOK, AsyncResult{Status: "ok", Executed: true, Async: true})
 }
 

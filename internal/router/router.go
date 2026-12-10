@@ -8,6 +8,7 @@
 //	GET, POST /cmd/async, /cmd-api/async (+ /)   asynchronous command
 //	GET       /manifest, /manifest/              manifest.json
 //	GET       /metrics                           Prometheus metrics
+//	POST      /ai/mcp                            MCP server (GET, DELETE: 405)
 //	GET       /openapi.json                      OpenAPI document (generated from this router)
 //	GET       /favicon.ico, /favicon.png         documentation pages icon
 //
@@ -40,13 +41,24 @@ func New(prom http.Handler, version string) http.Handler {
 	for _, p := range handlers.HealthRoutes {
 		r.Get(p, handlers.GetHealth)
 	}
-	for _, p := range handlers.CmdRoutes {
-		r.Get(p, handlers.GetCmd)
-		r.Post(p, handlers.PostCmd)
-	}
-	for _, p := range handlers.AsyncCmdRoutes {
-		r.Get(p, handlers.GetAsyncCmd)
-		r.Post(p, handlers.PostAsyncCmd)
+	// the command endpoints and the MCP server need X-Api-Key when
+	// CMD_API_KEY is set
+	r.Group(func(r chi.Router) {
+		r.Use(handlers.RequireAPIKey)
+		for _, p := range handlers.CmdRoutes {
+			r.Get(p, handlers.GetCmd)
+			r.Post(p, handlers.PostCmd)
+		}
+		for _, p := range handlers.AsyncCmdRoutes {
+			r.Get(p, handlers.GetAsyncCmd)
+			r.Post(p, handlers.PostAsyncCmd)
+		}
+	})
+	mcp := handlers.NewMCPHandler(version)
+	for _, p := range handlers.MCPRoutes {
+		r.With(handlers.MCPBearerKey, handlers.RequireAPIKey).Post(p, mcp)
+		r.Get(p, handlers.MCPNoStream)
+		r.Delete(p, handlers.MCPNoStream)
 	}
 	for _, p := range handlers.ManifestRoutes {
 		r.Get(p, handlers.Manifest)

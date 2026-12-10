@@ -222,7 +222,7 @@ func TestOpenAPIDocumentsEveryRouteAndBody(t *testing.T) {
 			t.Errorf("%s missing from the spec", key)
 			continue
 		}
-		if method == "POST" {
+		if method == "POST" && !strings.HasSuffix(route, "/ai/mcp") {
 			if op.RequestBody == nil || op.RequestBody.Content["application/json"].Schema.Properties["argv"] == nil {
 				t.Errorf("%s: argv body not documented", key)
 			}
@@ -237,5 +237,133 @@ func TestOpenAPIDocumentsEveryRouteAndBody(t *testing.T) {
 				t.Errorf("%s %s isn't in EndpointDocs", method, route)
 			}
 		}
+	}
+}
+
+func TestAPIKey(t *testing.T) {
+	t.Setenv("API_CMD", "echo hello")
+	t.Setenv("CMD_API_KEY", "s3cret")
+	srv := newServer(t)
+	for _, p := range []string{"/cmd", "/v1/cmd-api/", "/cmd/async", "/v1/cmd-api/async"} {
+		resp, body := call(t, http.MethodGet, srv.URL+p, "")
+		if m := decode(t, body); resp.StatusCode != 401 || m["status"] != "unauthorized" || m["reason"] != "missing X-Api-Key header" {
+			t.Errorf("%s without key: %d %s", p, resp.StatusCode, body)
+		}
+		resp, body = call(t, http.MethodGet, srv.URL+p, "", "X-Api-Key", "wrong")
+		if m := decode(t, body); resp.StatusCode != 401 || m["reason"] != "invalid X-Api-Key header" {
+			t.Errorf("%s with a wrong key: %d %s", p, resp.StatusCode, body)
+		}
+		if resp, body = call(t, http.MethodGet, srv.URL+p, "", "X-Api-Key", "s3cret"); resp.StatusCode != 200 {
+			t.Errorf("%s with the key: %d %s", p, resp.StatusCode, body)
+		}
+	}
+	// health, manifest and metrics stay open
+	if resp, _ := call(t, http.MethodGet, srv.URL+"/v1/health", ""); resp.StatusCode != 200 {
+		t.Errorf("health: %d", resp.StatusCode)
+	}
+	// MCP: X-Api-Key or Bearer
+	init := `{"jsonrpc":"2.0","id":1,"method":"ping"}`
+	if resp, _ := call(t, http.MethodPost, srv.URL+"/v1/ai/mcp", init); resp.StatusCode != 401 {
+		t.Errorf("mcp without key: %d", resp.StatusCode)
+	}
+	if resp, body := call(t, http.MethodPost, srv.URL+"/v1/ai/mcp", init, "Authorization", "Bearer s3cret"); resp.StatusCode != 200 {
+		t.Errorf("mcp with bearer: %d %s", resp.StatusCode, body)
+	}
+	if resp, body := call(t, http.MethodPost, srv.URL+"/ai/mcp", init, "X-Api-Key", "s3cret"); resp.StatusCode != 200 {
+		t.Errorf("mcp with key: %d %s", resp.StatusCode, body)
+	}
+}
+
+func mcpCall(t *testing.T, url, method, params string) map[string]any {
+	t.Helper()
+	body := `{"jsonrpc":"2.0","id":7,"method":"` + method + `"`
+	if params != "" {
+		body += `,"params":` + params
+	}
+	resp, out := call(t, http.MethodPost, url, body+"}")
+	if resp.StatusCode != 200 {
+		t.Fatalf("%s: %d %s", method, resp.StatusCode, out)
+	}
+	return decode(t, out)
+}
+
+func toolText(t *testing.T, m map[string]any) (string, bool) {
+	t.Helper()
+	res, _ := m["result"].(map[string]any)
+	content, _ := res["content"].([]any)
+	if len(content) != 1 {
+		t.Fatalf("no content: %v", m)
+	}
+	return content[0].(map[string]any)["text"].(string), res["isError"].(bool)
+}
+
+func TestMCP(t *testing.T) {
+	t.Setenv("API_CMD", "echo hello")
+	t.Setenv("ENABLE_ARGV", "enabled")
+	t.Setenv("REGEXP_ARGV", `^[a-z]+$`)
+	t.Setenv("CMD_API_DESCRIPTION", "says hello")
+	srv := newServer(t)
+	url := srv.URL + "/v1/ai/mcp"
+
+	m := mcpCall(t, url, "initialize", `{"protocolVersion":"2025-06-18"}`)
+	if res := m["result"].(map[string]any); res["protocolVersion"] != "2025-06-18" || res["serverInfo"].(map[string]any)["name"] != "cmd-api" {
+		t.Errorf("initialize: %v", m)
+	}
+	m = mcpCall(t, url, "tools/list", "")
+	if tools := m["result"].(map[string]any)["tools"].([]any); len(tools) != 2 {
+		t.Errorf("tools: %v", tools)
+	}
+
+	text, isErr := toolText(t, mcpCall(t, url, "tools/call", `{"name":"cmd_api_skill"}`))
+	if isErr || !strings.Contains(text, "says hello") || !strings.Contains(text, "^[a-z]+$") || strings.Contains(text, "echo hello") {
+		t.Errorf("skill (must describe without disclosing API_CMD): %s", text)
+	}
+
+	text, isErr = toolText(t, mcpCall(t, url, "tools/call", `{"name":"cmd_api_run","arguments":{}}`))
+	if isErr || decode(t, text)["details"] != "hello\n" {
+		t.Errorf("sync run: %s", text)
+	}
+	text, isErr = toolText(t, mcpCall(t, url, "tools/call", `{"name":"cmd_api_run","arguments":{"argv":"world"}}`))
+	if isErr || decode(t, text)["details"] != "hello world\n" {
+		t.Errorf("sync run with argv: %s", text)
+	}
+	text, isErr = toolText(t, mcpCall(t, url, "tools/call", `{"name":"cmd_api_run","arguments":{"argv":"world; id"}}`))
+	if !isErr || decode(t, text)["status"] != "forbidden" {
+		t.Errorf("refused argv: %s", text)
+	}
+
+	marker := filepath.Join(t.TempDir(), "async")
+	t.Setenv("API_CMD", "touch "+marker)
+	text, isErr = toolText(t, mcpCall(t, url, "tools/call", `{"name":"cmd_api_run","arguments":{"async":true}}`))
+	if isErr || decode(t, text)["async"] != true {
+		t.Errorf("async run: %s", text)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	command.Wait(ctx)
+	if _, err := os.Stat(marker); err != nil {
+		t.Error("the async command didn't run")
+	}
+
+	t.Setenv("API_CMD", "exit 3")
+	text, isErr = toolText(t, mcpCall(t, url, "tools/call", `{"name":"cmd_api_run"}`))
+	if !isErr || !strings.Contains(text, "status 3") {
+		t.Errorf("failing run: %s", text)
+	}
+
+	if m = mcpCall(t, url, "resources/read", `{"uri":"cmd-api://skills/api"}`); m["error"] != nil {
+		t.Errorf("resource: %v", m)
+	}
+	if m = mcpCall(t, url, "prompts/get", `{"name":"cmd_api_assistant"}`); m["error"] != nil {
+		t.Errorf("prompt: %v", m)
+	}
+	if m = mcpCall(t, url, "nope", ""); m["error"].(map[string]any)["code"].(float64) != -32601 {
+		t.Errorf("unknown method: %v", m)
+	}
+	if resp, _ := call(t, http.MethodPost, url, `{"jsonrpc":"2.0","method":"notifications/initialized"}`); resp.StatusCode != 202 {
+		t.Errorf("notification: %d", resp.StatusCode)
+	}
+	if resp, _ := call(t, http.MethodGet, url, ""); resp.StatusCode != 405 {
+		t.Errorf("GET: %d", resp.StatusCode)
 	}
 }

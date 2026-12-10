@@ -4,7 +4,7 @@ restartPolicy: Always
 
 image:
   path: comworkio/cmd-api
-  tag: "3.0.0"
+  tag: "3.1.0"
   pullPolicy: IfNotPresent
 
 # The command run by the endpoints (API_CMD)
@@ -15,6 +15,17 @@ api_cmd: "sleep 3; ls -l"
 argv:
   enabled: false
   regexp: ""
+
+# What the command does, for the AI agents using the MCP server (/v1/ai/mcp)
+description: ""
+
+# Optional API key (CMD_API_KEY): the X-Api-Key header is then required on
+# the command endpoints and the MCP server. Either the value (a secret is
+# created) or an existing secret.
+apiKey:
+  value: ""
+  existingSecret: ""
+  existingSecretKey: api-key
 
 # Scripts mounted in /scripts (configmap), so api_cmd can be i.e.
 # "bash /scripts/backup.sh"
