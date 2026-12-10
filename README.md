@@ -4,7 +4,7 @@ Do you want to expose a piece of shell as a Restful API without having to worry 
 
 This is the low cost FaaS that can be run wherever there is an OCI container runtime (designed for Kubernetes: kubectl and helm are shipped in the image).
 
-Since the `2.0.0` version, cmd-api is written in Go (it was previously a Python/Flask app). The environment variables, the endpoints and their payloads didn't change, so upgrading is transparent.
+Since the `3.0.0` version, cmd-api is written in Go (it was previously a Python/Flask app). The environment variables, the endpoints and their payloads didn't change, so upgrading is transparent.
 
 ## Table of content
 
@@ -19,12 +19,12 @@ Since the `2.0.0` version, cmd-api is written in Go (it was previously a Python/
 
 The image is available and versioned here: https://hub.docker.com/r/comworkio/cmd-api
 
-Only x86/amd64 images are built, tagged `latest`, `<version>` (i.e. `2.0.0`, see the [`VERSION`](./VERSION) file), `latest-x86`, `<version>-x86` and `<version>-x86-<commit sha>`:
+Only x86/amd64 images are built, tagged `latest`, `<version>` (i.e. `3.0.0`, see the [`VERSION`](./VERSION) file), `latest-x86`, `<version>-x86` and `<version>-x86-<commit sha>`:
 
 ```shell
 docker pull comworkio/cmd-api:latest
-docker pull comworkio/cmd-api:2.0.0
-docker pull comworkio/cmd-api:2.0.0-x86
+docker pull comworkio/cmd-api:3.0.0
+docker pull comworkio/cmd-api:3.0.0-x86
 ```
 
 ## How to use
@@ -53,7 +53,7 @@ This image will provide you the following executables:
 * helm
 
 N.B:
-* Python isn't shipped anymore since the `2.0.0` version. If there is something that miss, feel free to write your own Dockerfile that inherit this image (`comworkio/cmd-api`), i.e. `RUN apk add --no-cache python3`.
+* Python isn't shipped anymore since the `3.0.0` version. If there is something that miss, feel free to write your own Dockerfile that inherit this image (`comworkio/cmd-api`), i.e. `RUN apk add --no-cache python3`.
 * If you think that there is too much stuffs in this image, feel free to pick only what you need with a multistage build (the API is the single static binary `/usr/bin/cmd-api`)!
 
 ### Environment variables
@@ -104,7 +104,7 @@ $ curl localhost:8080/cmd/async
 $ curl -X POST localhost:8080/cmd/async -d '{"argv": "-a"}'
 {"status":"ok","executed":true,"async":true}
 $ curl localhost:8080/manifest
-{"arch":"x86","sha":"1c7cb1f","version":"2.0.0"}
+{"arch":"x86","sha":"1c7cb1f","version":"3.0.0"}
 ```
 
 ## Development

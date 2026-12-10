@@ -4,7 +4,7 @@ restartPolicy: Always
 
 image:
   path: comworkio/cmd-api
-  tag: "2.0.0"
+  tag: "3.0.0"
   pullPolicy: IfNotPresent
 
 # The command run by the endpoints (API_CMD)

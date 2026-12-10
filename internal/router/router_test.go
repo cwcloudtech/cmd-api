@@ -144,12 +144,12 @@ func TestAsyncCommand(t *testing.T) {
 
 func TestManifest(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "manifest.json")
-	_ = os.WriteFile(path, []byte(`{"version":"2.0.0", "sha":"abc1234", "arch":"x86"}`), 0o600)
+	_ = os.WriteFile(path, []byte(`{"version":"3.0.0", "sha":"abc1234", "arch":"x86"}`), 0o600)
 	t.Setenv("MANIFEST_FILE_PATH", path)
 	srv := newServer(t)
 	for _, p := range handlers.ManifestRoutes {
 		resp, body := call(t, http.MethodGet, srv.URL+p, "")
-		if m := decode(t, body); resp.StatusCode != 200 || m["version"] != "2.0.0" || m["sha"] != "abc1234" {
+		if m := decode(t, body); resp.StatusCode != 200 || m["version"] != "3.0.0" || m["sha"] != "abc1234" {
 			t.Errorf("%s: %d %s", p, resp.StatusCode, body)
 		}
 	}

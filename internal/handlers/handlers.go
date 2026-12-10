@@ -35,7 +35,7 @@ type Health struct {
 // ManifestDoc documents manifest.json, written by ci/docker-deliver.sh; the
 // endpoint answers the file as is.
 type ManifestDoc struct {
-	Version string `json:"version" example:"2.0.0"`
+	Version string `json:"version" example:"3.0.0"`
 	Sha     string `json:"sha" example:"1c7cb1f"`
 	Arch    string `json:"arch" example:"x86"`
 }
