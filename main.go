@@ -45,9 +45,9 @@ func main() {
 		os.Exit(1)
 	}
 
-	// FLASK_RUN_HOST / FLASK_RUN_PORT are kept from the Flask version so
-	// existing deployments don't change.
-	addr := net.JoinHostPort(utils.GetEnv("FLASK_RUN_HOST", "0.0.0.0"), utils.GetEnv("FLASK_RUN_PORT", "8080"))
+	// CMD_API_RUN_HOST / CMD_API_RUN_PORT, or FLASK_RUN_HOST / FLASK_RUN_PORT
+	// kept from the Flask version so existing deployments don't change.
+	addr := net.JoinHostPort(utils.GetCmdAPIEnv("RUN_HOST", "0.0.0.0"), utils.GetCmdAPIEnv("RUN_PORT", "8080"))
 	srv := &http.Server{
 		Addr:              addr,
 		Handler:           router.New(m.Handler, version()),

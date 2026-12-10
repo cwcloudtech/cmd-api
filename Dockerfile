@@ -26,9 +26,9 @@ ARG K8S_VERSION=1.37.4
 ARG YQ_VERSION=v4.54.3
 ARG HELM_VERSION=v4.3.3
 
-ENV FLASK_RUN_HOST=0.0.0.0 \
-    FLASK_RUN_PORT=8080 \
-    LOG_LEVEL="INFO" \
+# listening on CMD_API_RUN_HOST:CMD_API_RUN_PORT (or the former
+# FLASK_RUN_HOST:FLASK_RUN_PORT), 0.0.0.0:8080 by default
+ENV LOG_LEVEL="INFO" \
     MANIFEST_FILE_PATH=/manifest.json
 
 ADD https://get.helm.sh/helm-${HELM_VERSION}-linux-${TARGETARCH}.tar.gz /tmp/helm.tar.gz

@@ -47,6 +47,13 @@ func GetEnv(key, def string) string {
 	return def
 }
 
+// GetCmdAPIEnv resolves a FLASK_<name> variable of the former Flask version
+// (i.e. FLASK_RUN_PORT) from CMD_API_<name> first (CMD_API_RUN_PORT), then
+// FLASK_<name>, then def.
+func GetCmdAPIEnv(name, def string) string {
+	return GetEnv("CMD_API_"+name, GetEnv("FLASK_"+name, def))
+}
+
 // GetEnvInt returns the env var as an int, or def when unset or not numeric.
 func GetEnvInt(key string, def int) int {
 	if i, err := strconv.Atoi(GetEnv(key, "")); err == nil {

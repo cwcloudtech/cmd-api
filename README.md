@@ -61,8 +61,9 @@ N.B:
 * `API_CMD`: the command to run when you call the endpoints (that can be an invocation of a shell script mounted via configmap or whatever). It's run with `/bin/sh -c`.
 * `ENABLE_ARGV`(optional): enable the endpoint POST that can take args (beware of malicious injections, if you need it, take a look to the variable below). Take `enabled` or `disabled` as value
 * `REGEXP_ARGV`(optional): regexp to match the args syntax (in order to avoid malicious commands injections). When it's set, the args also can't contain any of `'`, `"`, `&`, `;`, `|`, `\`, `$`
-* `FLASK_RUN_HOST`(optional): api address (default binded to `0.0.0.0`, shouldn't change on a Kubernetes context). The name is kept from the former Flask version.
-* `FLASK_RUN_PORT`(optional): api port (default binded to `8080`)
+* `CMD_API_RUN_HOST`(optional): api address (default binded to `0.0.0.0`, shouldn't change on a Kubernetes context)
+* `CMD_API_RUN_PORT`(optional): api port (default binded to `8080`)
+* `FLASK_RUN_HOST` / `FLASK_RUN_PORT`(optional): the names of the former Flask version, still supported. Every `FLASK_XXX` variable can also be set as `CMD_API_XXX`, which takes precedence
 * `MANIFEST_FILE_PATH`(optional): a json manifest file path (a file that you can override to provide apps information like the version built etc, default `/manifest.json`)
 * `LOG_LEVEL`(optional): `DEBUG`, `INFO` (default), `WARN` or `ERROR`
 * `LOG_FORMAT`(optional): `json` (default) or `text`
