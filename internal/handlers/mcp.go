@@ -41,7 +41,15 @@ const mcpInstructions = "cmd-api exposes one shell command as an API. Call cmd_a
 	"and the HTTP API (also available as resources and as the cmd_api_assistant prompt). Then use cmd_api_run to run the command, synchronously " +
 	"(default, you get its output) or with async=true (it runs in the background, its output goes to the server logs). Running the command can " +
 	"change things: before running it, tell the user exactly what will be run (with which arguments) and get their explicit agreement. When a run " +
-	"is refused, say why and don't retry with other arguments to get around the restriction. Never repeat nor keep an API key or any other credential."
+	"is refused, say why and don't retry with other arguments to get around the restriction. When the instance has no arguments configured (the skill " +
+	"says so, and cmd_api_run has no argv parameter), always run the command without arguments: never add argv, options, file names or " +
+	"subcommands, even if the user asks for them (tell them the instance doesn't take any). Never repeat nor keep an API key or any other credential."
+
+// argvEnabled tells whether the instance accepts arguments (ENABLE_ARGV=enabled).
+func argvEnabled() bool {
+	enable, _ := envLookup("ENABLE_ARGV")
+	return enable == "enabled"
+}
 
 // CommandDescription is CMD_API_DESCRIPTION: optional, what the command does,
 // in the skill given to the MCP clients.
@@ -62,9 +70,8 @@ func commandSkill() string {
 	}
 	b.WriteString("## Running it with the cmd_api_run tool\n\n")
 	b.WriteString("* `async` (boolean, default `false`): `false` waits for the command and answers its standard output; `true` starts it in the background and answers right away (the output only goes to the server logs). Use `true` for long commands.\n")
-	enable, _ := envLookup("ENABLE_ARGV")
-	if enable != "enabled" {
-		b.WriteString("* `argv`: **arguments are disabled on this instance** (ENABLE_ARGV isn't `enabled`): run the command without `argv`, any argument is refused.\n")
+	if !argvEnabled() {
+		b.WriteString("* `argv`: **no arguments are configured on this instance** (ENABLE_ARGV isn't `enabled`): always run the command **without arguments**, i.e. `{}` or `{\"async\": true}`. Don't pass `argv` at all, and don't put options, file names or subcommands anywhere, even if the user asks for them: the command runs exactly as configured, any argument is refused. If the user wants other arguments, tell them the administrator must enable them (ENABLE_ARGV, REGEXP_ARGV).\n")
 	} else if re, _ := envLookup("REGEXP_ARGV"); re != "" && !command.IsEmpty(re) {
 		fmt.Fprintf(&b, "* `argv` (string, optional): arguments appended to the command. They must match the regular expression `%s` (anchored at the start) and can't contain any of `' \" & ; | \\ $`.\n", re)
 	} else {
@@ -276,6 +283,17 @@ func mcpHandle(r *http.Request, version string, req mcpRequest) *mcpResponse {
 }
 
 func mcpTools() []map[string]any {
+	// without arguments configured, cmd_api_run has no argv parameter at all,
+	// so the agents run the command as it is
+	props := map[string]any{
+		"async": map[string]any{"type": "boolean", "description": "false (default): wait and get the output; true: run it in the background, the output goes to the server logs", "default": false},
+	}
+	runDesc := "Runs the command of this cmd-api instance, synchronously (default, answers its output) or in the background (async=true). Tell the user what will run and get their agreement first."
+	if argvEnabled() {
+		props["argv"] = map[string]any{"type": "string", "description": "Optional arguments appended to the command (they must match the rules given by cmd_api_skill)"}
+	} else {
+		runDesc += " This instance takes no arguments: call it without argv (i.e. {} or {\"async\": true}), the command runs exactly as configured."
+	}
 	return []map[string]any{
 		{
 			"name": mcpToolSkill, "title": "cmd-api skills",
@@ -286,11 +304,8 @@ func mcpTools() []map[string]any {
 		{
 			"name": mcpToolRun, "title": "Run the command",
 			"annotations": map[string]any{"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": true},
-			"inputSchema": map[string]any{"type": "object", "properties": map[string]any{
-				"argv":  map[string]any{"type": "string", "description": "Optional arguments appended to the command (refused unless ENABLE_ARGV=enabled; must match REGEXP_ARGV when set)"},
-				"async": map[string]any{"type": "boolean", "description": "false (default): wait and get the output; true: run it in the background, the output goes to the server logs", "default": false},
-			}},
-			"description": "Runs the command of this cmd-api instance, synchronously (default, answers its output) or in the background (async=true). Tell the user what will run and get their agreement first.",
+			"inputSchema": map[string]any{"type": "object", "properties": props},
+			"description": runDesc,
 		},
 	}
 }

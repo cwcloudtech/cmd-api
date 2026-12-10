@@ -367,3 +367,42 @@ func TestMCP(t *testing.T) {
 		t.Errorf("GET: %d", resp.StatusCode)
 	}
 }
+
+// runArgvParam tells whether tools/list gives cmd_api_run an argv parameter.
+func runArgvParam(t *testing.T, url string) (bool, string) {
+	t.Helper()
+	tools := mcpCall(t, url, "tools/list", "")["result"].(map[string]any)["tools"].([]any)
+	for _, tool := range tools {
+		tl := tool.(map[string]any)
+		if tl["name"] == "cmd_api_run" {
+			_, ok := tl["inputSchema"].(map[string]any)["properties"].(map[string]any)["argv"]
+			return ok, tl["description"].(string)
+		}
+	}
+	t.Fatal("no cmd_api_run tool")
+	return false, ""
+}
+
+func TestMCPWithoutArguments(t *testing.T) {
+	t.Setenv("API_CMD", "echo hello")
+	t.Setenv("ENABLE_ARGV", "disabled")
+	srv := newServer(t)
+	url := srv.URL + "/v1/ai/mcp"
+
+	if hasArgv, desc := runArgvParam(t, url); hasArgv || !strings.Contains(desc, "without argv") {
+		t.Errorf("no arguments configured: cmd_api_run must have no argv parameter (%v, %q)", hasArgv, desc)
+	}
+	text, _ := toolText(t, mcpCall(t, url, "tools/call", `{"name":"cmd_api_skill"}`))
+	if !strings.Contains(text, "without arguments") {
+		t.Errorf("skill must say to run without arguments: %s", text)
+	}
+	text, isErr := toolText(t, mcpCall(t, url, "tools/call", `{"name":"cmd_api_run","arguments":{}}`))
+	if isErr || decode(t, text)["details"] != "hello\n" {
+		t.Errorf("run without arguments: %s", text)
+	}
+
+	t.Setenv("ENABLE_ARGV", "enabled")
+	if hasArgv, _ := runArgvParam(t, url); !hasArgv {
+		t.Error("arguments enabled: cmd_api_run must have an argv parameter")
+	}
+}
