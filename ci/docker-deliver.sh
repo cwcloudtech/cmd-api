@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 BASE_DIR="$(dirname $0)"
 REPO_PATH="${BASE_DIR}/.."
