@@ -33,7 +33,9 @@ ENV LOG_LEVEL="INFO" \
 
 ADD https://get.helm.sh/helm-${HELM_VERSION}-linux-${TARGETARCH}.tar.gz /tmp/helm.tar.gz
 
-RUN apk add --no-cache bash ca-certificates curl jq tzdata && \
+# docker-cli: the client only, to use the host's daemon through a mounted
+# /var/run/docker.sock (i.e. docker system prune)
+RUN apk add --no-cache bash ca-certificates curl docker-cli jq tzdata && \
     curl -fsSLo /usr/bin/kubectl "https://dl.k8s.io/release/v${K8S_VERSION}/bin/linux/${TARGETARCH}/kubectl" && \
     chmod +x /usr/bin/kubectl && \
     curl -fsSLo /usr/bin/yq "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_${TARGETARCH}" && \

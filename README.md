@@ -4,7 +4,7 @@
 
 Do you want to expose a piece of shell as a Restful API without having to worry about looking for a complex or non-existent FaaS solution on your cloud provider? This is for you!
 
-This is the low cost FaaS that can be run wherever there is an OCI container runtime (designed for Kubernetes: kubectl and helm are shipped in the image).
+This is the low cost FaaS that can be run wherever there is an OCI container runtime (designed for Kubernetes: kubectl and helm are shipped in the image, plus the docker CLI).
 
 Since the `3.0.0` version, cmd-api is written in Go (it was previously a Python/Flask app). The environment variables, the endpoints and their payloads didn't change, so upgrading is transparent.
 
@@ -53,8 +53,10 @@ This image will provide you the following executables:
 * yq
 * kubectl
 * helm
+* docker (the CLI only, since `3.2.2`)
 
 N.B:
+* To use the host's Docker daemon (i.e. a `docker system prune -af` cleaning cron), mount its socket: `-v /var/run/docker.sock:/var/run/docker.sock` (`cmd_api_docker_socket: true` in the comwork-infra-backbone ansible role). It gives root access to the host: set a `CMD_API_KEY`.
 * Python isn't shipped anymore since the `3.0.0` version. If there is something that miss, feel free to write your own Dockerfile that inherit this image (`comworkio/cmd-api`), i.e. `RUN apk add --no-cache python3`.
 * If you think that there is too much stuffs in this image, feel free to pick only what you need with a multistage build (the API is the single static binary `/usr/bin/cmd-api`)!
 
