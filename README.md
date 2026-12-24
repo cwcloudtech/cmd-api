@@ -14,7 +14,7 @@ Since the `3.0.0` version, cmd-api is written in Go (it was previously a Python/
 
 ## Git repo
 
-* Main repo: https://gitlab.comwork.io/oss/cmd-api
+* Main repo: https://gitness.cwcloud.tech/oss/cmd-api
 * Github mirror backup: https://github.com/cwcloudtech/cmd-api
 * Gitlab mirror backup: https://gitlab.com/cwcloudtech/cmd-api
 
