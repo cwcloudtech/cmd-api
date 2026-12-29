@@ -81,7 +81,9 @@ func New(prom http.Handler, version string) http.Handler {
 	r.Get("/favicon.png", handlers.Favicon)
 
 	// otelhttp is applied outermost so the server span wraps the whole request.
-	return otelhttp.NewHandler(r, "cmd-api")
+	// The server name is fixed: by default it is the Host header, a series of the
+	// metrics for each value a client sends.
+	return otelhttp.NewHandler(r, "cmd-api", otelhttp.WithServerName("cmd-api"))
 }
 
 // recoverer turns a panic into a generic 500 (the cause is logged and
