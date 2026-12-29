@@ -12,7 +12,7 @@ build_x86:
     refs:
       - /^(main.*)$/
     changes: &build_trigger
-      - .gitlab-ci.yml
+      - .gitness-ci.yml
       - main.go
       - go.mod
       - go.sum
