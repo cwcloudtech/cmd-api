@@ -1,8 +1,8 @@
 // Package logger logs on top of slog (stdout / stderr + OTLP, see
-// internal/telemetry) and, when DISCORD_TOKEN is set (it's optional), also
-// sends the message to a Discord webhook (internal/notify). Quiet only logs,
+// internal/telemetry) and, when DISCORD_TOKEN or SLACK_TOKEN is set (they're
+// optional), also sends the message to these webhooks (internal/notify). Quiet only logs,
 // Msg logs and notifies. The correlation id of the context is appended to the
-// Discord notice so it can be found back in the logs and traces.
+// notice so it can be found back in the logs and traces.
 package logger
 
 import (
@@ -19,18 +19,26 @@ import (
 )
 
 var (
-	once    sync.Once
-	discord *notify.Discord
+	once     sync.Once
+	webhooks []*notify.Discord
 )
 
-// Discord is the webhook transport, built once from DISCORD_TOKEN and
-// DISCORD_USERNAME (default "cmd-api"). Disabled when the token is blank or
-// "changeit".
-func Discord() *notify.Discord {
+// Webhooks are the ones which get the notices, built once: Discord
+// (DISCORD_TOKEN and DISCORD_USERNAME) and Slack (SLACK_TOKEN and
+// SLACK_USERNAME). Each is off when its token is blank or "changeit", and with
+// both, each notice goes to both.
+func Webhooks() []*notify.Discord {
 	once.Do(func() {
-		discord = notify.NewDiscord(utils.GetEnv("DISCORD_TOKEN", ""), utils.GetEnv("DISCORD_USERNAME", "cmd-api"))
+		for _, w := range []*notify.Discord{
+			notify.NewDiscord(utils.GetEnv("DISCORD_TOKEN", ""), utils.GetEnv("DISCORD_USERNAME", "cmd-api")),
+			notify.NewSlack(utils.GetEnv("SLACK_TOKEN", ""), utils.GetEnv("SLACK_USERNAME", "cmd-api"), "", ""),
+		} {
+			if w.Enabled() {
+				webhooks = append(webhooks, w)
+			}
+		}
 	})
-	return discord
+	return webhooks
 }
 
 func isLevelPartOf(level string, levels ...string) bool {
@@ -47,7 +55,7 @@ func isDebug(level string) bool { return isLevelPartOf(level, "debug", "notice")
 func isWarn(level string) bool  { return isLevelPartOf(level, "warning", "warn") }
 func isError(level string) bool { return isLevelPartOf(level, "error", "fatal", "crit") }
 
-// ColorLevel is the Discord attachment colour of a level.
+// ColorLevel is the attachment colour of a level.
 func ColorLevel(level string) string {
 	switch {
 	case isDebug(level):
@@ -103,17 +111,15 @@ func Notice(ctx context.Context, level, message string) string {
 	return text
 }
 
-// Msg logs the message and posts it to Discord when DISCORD_TOKEN is set
-// (best-effort, in the background so a slow webhook never delays a request).
+// Msg logs the message and posts it to Discord and Slack when their token is
+// set (best-effort, in the background so a slow webhook never delays a request).
 func Msg(ctx context.Context, level, message string, attrs ...any) {
 	Quiet(ctx, level, message, attrs...)
-	d := Discord()
-	if !d.Enabled() {
-		return
-	}
 	text, color := Notice(ctx, level, message), ColorLevel(level)
-	go func() {
-		// a failure is already logged by the transport
-		_ = d.SendColored(context.WithoutCancel(ctx), color, text)
-	}()
+	for _, w := range Webhooks() {
+		go func() {
+			// a failure is already logged by the transport
+			_ = w.SendColored(context.WithoutCancel(ctx), color, text)
+		}()
+	}
 }

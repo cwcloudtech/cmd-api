@@ -47,6 +47,12 @@ discord:
   token: ""
   username: cmd-api
 
+# Optional Slack incoming webhook token, for the same notices: with both, each
+# one goes to both
+slack:
+  token: ""
+  username: cmd-api
+
 # Optional OpenTelemetry collector (traces, logs, metrics)
 otlp:
   endpoint: ""

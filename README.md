@@ -42,7 +42,7 @@ You'll find an example with docker compose [here](./docker-compose.yml) and a He
 helm upgrade --install cmd-api ./helm -n cmd-api --create-namespace --set api_cmd="kubectl get pods"
 ```
 
-See the [values](./helm/values.yaml): argv and its regexp, scripts mounted from a configmap in `/scripts`, service account and RBAC rules for kubectl/helm, Discord, OpenTelemetry, ingress...
+See the [values](./helm/values.yaml): argv and its regexp, scripts mounted from a configmap in `/scripts`, service account and RBAC rules for kubectl/helm, Discord, Slack, OpenTelemetry, ingress...
 
 ### What's available in there
 
@@ -70,13 +70,15 @@ N.B:
 * `CMD_API_RUN_PORT`(optional): api port (default binded to `8080`)
 * `FLASK_RUN_HOST` / `FLASK_RUN_PORT`(optional): the names of the former Flask version, still supported. Every `FLASK_XXX` variable can also be set as `CMD_API_XXX`, which takes precedence
 * `CMD_API_KEY`(optional): when it's set, the command endpoints (`/cmd`, `/cmd-api`, `/cmd/async`... with or without `/v1`) and the MCP server (`/v1/ai/mcp`) need this key in the `X-Api-Key` header (or `Authorization: Bearer <key>` for the MCP server), otherwise they answer `401`. The healthcheck, the manifest and the metrics stay open
-* `API_CMD_NAME`(optional): the name of this instance (i.e. the tenant or what the command is for, when several cmd-api run on the same machine). When it's set, it's in every log line (`cmd_name`), the OpenTelemetry resource and the Discord notifications (`[INFO] :zap: <name>: ...`)
+* `API_CMD_NAME`(optional): the name of this instance (i.e. the tenant or what the command is for, when several cmd-api run on the same machine). When it's set, it's in every log line (`cmd_name`), the OpenTelemetry resource and the Discord and Slack notifications (`[INFO] :zap: <name>: ...`)
 * `CMD_API_DESCRIPTION`(optional): what the command does, given to the AI agents by the MCP server
 * `MANIFEST_FILE_PATH`(optional): a json manifest file path (a file that you can override to provide apps information like the version built etc, default `/manifest.json`)
 * `LOG_LEVEL`(optional): `DEBUG`, `INFO` (default), `WARN` or `ERROR`
 * `LOG_FORMAT`(optional): `json` (default) or `text`
 * `DISCORD_TOKEN`(optional): a Discord webhook token (`{id}/{token}`) to get a notice for every command invocation (executed, failed or refused). Disabled when empty (default) or `changeit`
 * `DISCORD_USERNAME`(optional): the Discord username of the notices (default `cmd-api`)
+* `SLACK_TOKEN`(optional): the token of a Slack incoming webhook (`T.../B.../...`, the part after `https://hooks.slack.com/services/`) to get the same notices on Slack. Disabled when empty (default) or `changeit`. It's independent of Discord: with both, each notice goes to both
+* `SLACK_USERNAME`(optional): the Slack username of the notices (default `cmd-api`)
 * `OTEL_COLLECTOR_ENDPOINT`(optional): OpenTelemetry collector endpoint for the traces, logs and metrics (disabled by default)
 * `OTEL_COLLECTOR_PROTO`(optional): `otlp/grpc` (default) or `otlp/http`
 * `OTEL_COLLECTOR_TLS_CHECK`(optional): `true` to use TLS (default `false`)
@@ -95,7 +97,7 @@ Every endpoint also answers with the `/v1` prefix (i.e. `/v1/health` or `/health
 * `/v1/ai/mcp`: the MCP server, see below
 * `/openapi.json`: the OpenAPI specification (generated from the routes, with the request and response payloads)
 
-Every response carries a `X-Cid` correlation id header (sent back if you provide one), which is also in the logs, the traces and the Discord notices. When the command fails (non zero exit code), the API answers a 500 with a generic reason and the cid, the output is in the logs.
+Every response carries a `X-Cid` correlation id header (sent back if you provide one), which is also in the logs, the traces and the Discord and Slack notices. When the command fails (non zero exit code), the API answers a 500 with a generic reason and the cid, the output is in the logs.
 
 See the test with docker part to get more details about those endpoints.
 

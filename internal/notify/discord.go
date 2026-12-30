@@ -33,6 +33,10 @@ const (
 	InfoBlue = "#95C8F3"
 )
 
+// slackEscape keeps the text of a user from being read as a mention or a link:
+// "<!channel>" would ping everyone.
+var slackEscape = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
+
 // Discord posts Slack-format messages to a Discord (or Slack) webhook.
 type Discord struct {
 	url      string
@@ -41,6 +45,8 @@ type Discord struct {
 	username string
 	// extra top-level payload fields (Slack channel / icon_emoji).
 	extra map[string]string
+	// escape is nil for Discord, which shows the text as it is.
+	escape *strings.Replacer
 }
 
 func newWebhook(tpl, token, username string, extra map[string]string) *Discord {
@@ -68,7 +74,9 @@ func NewSlack(token, username, channel, emoji string) *Discord {
 	if strings.TrimSpace(emoji) != "" {
 		extra["icon_emoji"] = emoji
 	}
-	return newWebhook(slackTpl, token, username, extra)
+	d := newWebhook(slackTpl, token, username, extra)
+	d.escape = slackEscape
+	return d
 }
 
 // Enabled reports whether the transport will actually call the webhook.
@@ -91,6 +99,9 @@ func (d *Discord) SendColored(ctx context.Context, color, text string) error {
 		text = text[:limitSize]
 	}
 	title, bodyText := SplitNotice(text)
+	if d.escape != nil {
+		title, bodyText = d.escape.Replace(title), d.escape.Replace(bodyText)
+	}
 	payload := map[string]any{
 		"attachments": []map[string]any{{
 			"color": color,

@@ -68,6 +68,12 @@ spec:
             - name: DISCORD_USERNAME
               value: {{ .Values.discord.username | quote }}
             {{- end }}
+            {{- if .Values.slack.token }}
+            - name: SLACK_TOKEN
+              value: {{ .Values.slack.token | quote }}
+            - name: SLACK_USERNAME
+              value: {{ .Values.slack.username | quote }}
+            {{- end }}
             {{- if .Values.otlp.endpoint }}
             - name: OTEL_COLLECTOR_ENDPOINT
               value: {{ .Values.otlp.endpoint | quote }}

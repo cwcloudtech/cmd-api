@@ -9,7 +9,7 @@ helm upgrade --install cmd-api ./helm -n cmd-api --create-namespace \
   --set 'rbac.rules[0].verbs={get,list}'
 ```
 
-See [`values.yaml`](./values.yaml) for every option (argv + regexp, scripts mounted from a configmap, Discord, OpenTelemetry, ingress, RBAC).
+See [`values.yaml`](./values.yaml) for every option (argv + regexp, scripts mounted from a configmap, Discord, Slack, OpenTelemetry, ingress, RBAC).
 
 ## Test the chart with kind
 
